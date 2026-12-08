@@ -272,6 +272,10 @@ This is a very basic example that only blocks requests without the correct key.
 auth_request /__auth;
 location = /__auth {
   internal;
+
+  # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
+  proxy_pass_request_headers off;
+
   proxy_pass_request_body off;
   proxy_set_header Content-Length "";
   proxy_set_header X-Original-URI $request_uri;
@@ -283,6 +287,8 @@ location = /__auth {
 
 > ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
 
+> 🚨 It is very important to always add `proxy_pass_request_headers off;` in order to avoid header injection. Wihout it, visitor-supplied headers can be passed-through by Nginx in some cases, with unintended results, including injection of keys.
+
 #### 6.1.2. Advanced Nginx config
 
 This is a more advanced example that shows you how to use some access headers to set up custom access conditions. These aren't all the possible headers, see the next section for a full list.
@@ -292,6 +298,10 @@ auth_request /__auth;
 location = /__auth {
   # common proxy settings
   internal;
+
+  # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
+  proxy_pass_request_headers off;
+
   proxy_pass_request_body off;
   proxy_set_header Content-Length "";
   proxy_set_header X-Original-URI $request_uri;
@@ -312,6 +322,10 @@ location = /__auth {
 
 ```
 
+> ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
+
+> 🚨 It is very important to always add `proxy_pass_request_headers off;` in order to avoid header injection. Wihout it, visitor-supplied headers can be passed-through by Nginx in some cases, with unintended results, including injection of keys.
+
 ### 6.2. Caddy
 
 To use NIW with Caddy you have to use the [`forward_auth`](https://caddyserver.com/docs/caddyfile/directives/forward_auth) directive. Support for this directive is typically included out of the box with most Caddy installs.
@@ -323,15 +337,22 @@ This is a very basic example that only blocks requests without the correct key.
 ```
 forward_auth http://niw:3000 {
   uri /verify
-
   method GET # so that body is not consumed
-  header_up X-Forwarded-For {http.request.remote.host}
+
+  # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
+  header_up -*
+
   header_up Content-Length ""
+  header_up X-Forwarded-For {http.request.remote.host}
   header_up X-Original-URI {http.request.uri}
 
   header_up +x-nipw-key AVeryLongStringToBeUsedAsSecretKey
 }
 ```
+
+> ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
+
+> 🚨 It is very important to always add the `header_up -*` line in order to prevent header injection. Without it, visitor-supplied headers can be passed-through by Caddy in some cases, with unintended results, including injection of keys.
 
 #### 6.2.2. Advanced Caddy config
 
@@ -344,6 +365,10 @@ forward_auth http://niw:3000 {
   uri /verify?jellyfin
 
   method GET # so that body is not consumed
+
+  # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
+  header_up -*
+
   header_up X-Forwarded-For {http.request.remote.host}
   header_up Content-Length ""
   header_up X-Original-URI {http.request.uri}
@@ -356,6 +381,10 @@ forward_auth http://niw:3000 {
   header_up +x-nipw-key AnotherLongStringToBeUsedAsSecretKey
 }
 ```
+
+> ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
+
+> 🚨 It is very important to always add the `header_up -*` line in order to prevent header injection. Without it, visitor-supplied headers can be passed-through by Caddy in some cases, with unintended results, including injection of keys.
 
 ## 7. Validator documentation
 
