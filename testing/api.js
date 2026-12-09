@@ -30,6 +30,13 @@ const BAD_KEY = 'BadKey';
 const IPV4_ONE = '1.2.3.4';
 const IPV4_TWO = '5.6.7.8';
 
+await testcase("invalid URL // gets 500",
+[
+    R => R
+        .get('//')
+        .expect(500, "FATAL ERROR")
+]);
+
 await testcase("explicit approve gets 200",
 [
     R => R
