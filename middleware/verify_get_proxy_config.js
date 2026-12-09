@@ -1,7 +1,8 @@
 export default
 (urlFactory, parseInterval) =>
 (req, res) => {
-    const getHeaders = res.local.headerGetter(req);
+    const allHeaders = req.headersDistinct || {};
+    const getHeaders = headerName => Array.isArray(allHeaders[headerName]) ? allHeaders[headerName] : [];
     // extract and preserve proxy parameters
     res.local.accessKeys = getHeaders('x-nipw-key');
     res.local.keyIsolation = (String(getHeaders('x-nipw-key-isolation')[0]).toLowerCase() !== 'disabled');
@@ -12,6 +13,8 @@ export default
     res.local.anyLegacyNetmasks = !!(getHeaders('x-nipw-netmask-allow').length || getHeaders('x-nipw-netmask-deny').length);
     res.local.fixedTimeout = parseInterval(getHeaders('x-nipw-fixed-timeout')[0] || '');
     res.local.slidingTimeout = parseInterval(getHeaders('x-nipw-sliding-timeout')[0] || '');
+    res.local.originalURI = getHeaders('x-original-uri')[0] || '';
+    res.local.forwardedIP = getHeaders('x-forwarded-for')[0] || '';
     // extract query string values in format ?key:totp
     const url = urlFactory(res.local.originalURI, 'http://ignore.this');
     const params = (url.search || '').match(/^\?([^:]*)(?::([^:]+))?/) || [];
@@ -19,4 +22,7 @@ export default
     res.local.visitorTOTP = params[2] || '';
     // apply relevant values to logger
     res.local.accessKeys.map(res.local.logger.addScrubString);
+    res.local.logger.addMeta('forwarded_ip', res.local.forwardedIP);
+    res.local.logger.addMeta('orig_uri', res.local.originalURI, true);
+    res.local.logger.addMeta('host', getHeaders('x-forwarded-host')[0] || '');
 };
