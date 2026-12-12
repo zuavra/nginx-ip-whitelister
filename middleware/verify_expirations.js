@@ -10,7 +10,7 @@ export default
     for (const [fwdIP, entry] of res.local.whitelist) {
         const now = dateFactory().getTime();
         if (now - entry.createdAt > res.local.fixedTimeout
-            || now - entry.lastModifiedAt > res.local.slidingTimeout
+            || now - entry.lastUpdatedAt > res.local.slidingTimeout
         ) {
             res.local.whitelist.delete(fwdIP);
             deleted++;

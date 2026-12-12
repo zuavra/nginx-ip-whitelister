@@ -31,8 +31,8 @@ export default
             res.write(`<td>${logTimestamp(dateFactory, entry.createdAt)}`);
             res.write(`<td class="expiration">${humanInterval(entry.createdAt + entry.fixedTimeout - now) || 'expired!'}`);
 
-            res.write(`<td>${logTimestamp(dateFactory, entry.lastModifiedAt)}`);
-            res.write(`<td class="expiration">${humanInterval(entry.lastModifiedAt + entry.slidingTimeout - now) || 'expired!'}`);
+            res.write(`<td>${logTimestamp(dateFactory, entry.lastUpdatedAt)}`);
+            res.write(`<td class="expiration">${humanInterval(entry.lastUpdatedAt + entry.slidingTimeout - now) || 'expired!'}`);
 
             res.write(`<td><a class="del" href="/admin/delete?ip=${encodeURI(ip)}&whitelist=${encodeURI(name)}" title="kick out this IP">delete</a>`);
         }

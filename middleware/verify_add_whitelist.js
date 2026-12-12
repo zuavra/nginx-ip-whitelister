@@ -8,7 +8,7 @@ export default
     const now = dateFactory().getTime();
     res.local.whitelist.set(res.local.forwardedIP, {
         createdAt: now,
-        lastModifiedAt: now,
+        lastUpdatedAt: now,
         usedKey: res.local.visitorKey,
         countryCode: res.local.ipCountryCode || '',
         // FIXME: these are added to be shown in admin, but they can be different per proxy host

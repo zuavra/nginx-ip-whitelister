@@ -11,7 +11,7 @@ export default
         // update the last access time
         res.local.whitelist.set(res.local.forwardedIP,
             Object.assign({}, entry, {
-                lastModifiedAt: dateFactory().getTime(),
+                lastUpdatedAt: dateFactory().getTime(),
             })
         );
 
