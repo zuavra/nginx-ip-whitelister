@@ -7,10 +7,10 @@ export default (_, res) => {
         const locatedKey = res.local.accessKeys.indexOf(res.local.visitorKey);
         if (locatedKey !== -1) {
             if (res.local.keyIsolation) {
-                for (const [ip, entry] of res.local.whitelist) {
+                for (const [fwdIP, entry] of res.local.whitelist) {
                     if (res.local.visitorKey === entry.usedKey) {
                         res.statusCode = 403;
-                        res.local.logger.warn(`Key is being used by IP ${ip}. Rejected.`);
+                        res.local.logger.notice(`Key is being used by IP ${fwdIP}. Rejected.`);
                         return res.end();
                     }
                 }
