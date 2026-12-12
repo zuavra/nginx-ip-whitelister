@@ -11,6 +11,9 @@ export default
         lastModifiedAt: now,
         usedKey: res.local.visitorKey,
         countryCode: res.local.ipCountryCode || '',
+        // FIXME: these are added to be shown in admin, but they can be different per proxy host
+        fixedTimeout: res.local.fixedTimeout,
+        slidingTimeout: res.local.slidingTimeout,
     });
     res.local.logger.elevate('notice');
     res.local.logger.queue('IP added.');

@@ -17,9 +17,7 @@ export default
     if (now - entry.createdAt < fixedTimeout && now - entry.lastModifiedAt < slidingTimeout) {
         res.local.whitelist.set(res.local.forwardedIP,
             Object.assign({}, entry, {
-                lastModifiedAt: now,
-                fixedTimeout,
-                slidingTimeout,
+                lastModifiedAt: dateFactory().getTime(),
             })
         );
 
