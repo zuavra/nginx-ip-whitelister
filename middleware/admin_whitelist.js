@@ -25,7 +25,7 @@ export default
         res.write('<tbody>');
         for (const [ip, entry] of whitelist) {
             res.write(`<tr><td class="${ip === res.local.remoteIP ? 'you' : ''}">${ip}`);
-            res.write(`<td>${entry.usedKey.slice(0,3)}..${entry.usedKey.slice(-3)}`);
+            res.write(`<td>${entry.usedKey[0] + '...'}`);
             res.write(`<td>${geoIP.get(ip)?.country?.iso_code || '&mdash;'}`);
 
             res.write(`<td>${logTimestamp(dateFactory, entry.createdAt)}`);
