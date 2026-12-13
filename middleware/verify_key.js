@@ -4,8 +4,8 @@ export default (_, res) => {
         return;
     }
     if (res.local.visitorKey) {
-        const locatedKey = res.local.accessKeys.indexOf(res.local.visitorKey);
-        if (locatedKey !== -1) {
+        const keyPosition = res.local.accessKeys.indexOf(res.local.visitorKey);
+        if (keyPosition !== -1) {
             if (res.local.keyIsolation) {
                 for (const [fwdIP, entry] of res.local.whitelist) {
                     if (res.local.visitorKey === entry.usedKey) {
@@ -16,7 +16,7 @@ export default (_, res) => {
                 }
             }
             res.local.logger.elevate('notice');
-            res.local.logger.queue(`Matched key #${locatedKey}.`);
+            res.local.logger.queue(`Matched key #${keyPosition}.`);
             return;
         }
     }
