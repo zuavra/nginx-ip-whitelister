@@ -1,5 +1,5 @@
 export default (_, res) => {
-    if (res.local.accessKeys.length === 0) {
+    if (res.local.accessKeys.length === 0 && res.local.totpSecrets.length === 0) {
         return;
     }
 
