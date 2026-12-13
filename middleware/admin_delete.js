@@ -1,7 +1,14 @@
 export default
-(mapFactory) =>
+(CSRF_TOKEN, mapFactory) =>
 (_, res) => {
     res.local.logger.addMeta('ADMIN', 'DELETE');
+
+    const token = res.local.URL.searchParams.get('token') || '';
+    if (CSRF_TOKEN !== token) {
+        res.statusCode = 403;
+        res.local.logger.warn(`Missing anti-CSRF token.`);
+        return res.end('CSRF ATTEMPT');
+    }
 
     const name = res.local.URL.searchParams.get('whitelist') || '';
     if (!res.local.whitelistStore.has(name)) {

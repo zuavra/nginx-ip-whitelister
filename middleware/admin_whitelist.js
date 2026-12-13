@@ -1,6 +1,6 @@
 export default
-(dateFactory, geoIP, humanInterval, logTimestamp, htmlResources) =>
-(req, res) => {
+(CSRF_TOKEN, dateFactory, geoIP, humanInterval, logTimestamp, htmlResources) =>
+(_, res) => {
     res.local.logger.addMeta('ADMIN', 'STATUS');
     res.statusCode = 200;
     const now = dateFactory();
@@ -21,7 +21,7 @@ export default
         res.write('<table class="store-list">');
         res.write(`<caption>${name ? `Whitelist "${name}"` : 'Default whitelist'}</caption>`);
         res.write('<thead><tr><th>IP<th>Key<th>Country<th>Created<th>(expires in)<th>Last accessed<th>(expires in)');
-        if (whitelist.size === 0) res.write('<th>&nbsp;'); else res.write(`<th><a class="kill" href="/admin/delete?whitelist=${name}&ip=all">kill all</a>`);
+        if (whitelist.size === 0) res.write('<th>&nbsp;'); else res.write(`<th><a class="kill" href="/admin/delete?token=${CSRF_TOKEN}&whitelist=${name}&ip=all">kill all</a>`);
         res.write('<tbody>');
         for (const [ip, entry] of whitelist) {
             res.write(`<tr><td class="${ip === res.local.remoteIP ? 'you' : ''}">${ip}`);
@@ -34,7 +34,7 @@ export default
             res.write(`<td>${logTimestamp(dateFactory, entry.lastUpdatedAt)}`);
             res.write(`<td class="expiration">${humanInterval(entry.lastUpdatedAt + entry.slidingTimeout - now) || 'expired!'}`);
 
-            res.write(`<td><a class="del" href="/admin/delete?ip=${encodeURI(ip)}&whitelist=${encodeURI(name)}" title="kick out this IP">delete</a>`);
+            res.write(`<td><a class="del" href="/admin/delete?token=${CSRF_TOKEN}&ip=${encodeURI(ip)}&whitelist=${encodeURI(name)}" title="kick out this IP">delete</a>`);
         }
         res.write('</table>');
     }
