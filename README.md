@@ -438,9 +438,9 @@ The following variables can be added to the app environment. You can defined the
 
 You can specify `x-nipw-` headers in the reverse proxy config to determine NIW's behavior and what validation checks it performs.
 
-> ℹ️ Headers are specific to each proxy host. A key or a setting specified in the config for `a.example.com` will not be valid for host `b.example.com`.  
+> ℹ️ Headers are specific to each proxy host. A key or a setting specified in the config for `foo.example.com` will not apply to host `bar.example.com`.
 
-> 🚨 The Node header handling (`headers`, `headersDistinct`) converts header names to lowercase and does NOT perform underscore-to-dash conversions. This mitigates the risk of HTTP header injections somewhat, but please check the reverse proxy's documentation to figure out if the client can still pass headers to the forward auth app. It's outside NIW's scope to deal with such issues in the proxy.
+> ⚠️ You are strongly advised to follow the configuration examples provided in this document to prevent the reverse proxy from passing visitor headers to NIW.
 
 #### 7.2.3. Timeout headers
 
@@ -469,9 +469,17 @@ The header names are case insensitive. Most of these headers can be used multipl
   - Multiple such headers can be provided.
   - Both IPv4 and IPv6 are supported.
   - An IP that matches any of these ranges will skip all other checks (key, geo, TOTP).
-* `x-nipw-key`: Format: any string. Define an authentication key.
+* `x-nipw-key`: Format: a non-empty string. Define an authentication key.
   - Multiple such headers can be provided.
-  - If zero such headers have been provided, all key-related functionality **is turned off**.
+  - Do not use the string `LOGOUT` (in any case combination), it's a reserved keyword and will never be matched.
+  - If any key has been defined, the visitor will have to append one of them to their first accessed URL, as a query string, to be let in.
+  - If both keys and TOTP have been defined the visitor has to provide both at once to get through, separated by a semicolon (`:`).
+  - Examples: `/?accesskey` (if only keys were defined) or `/?accesskey:123456` (if both keys and TOTP were defined).
+* `x-nipw-totp`: Define a TOTP secret.
+  - Multiple such headers can be provided.
+  - If any `-totp` header is defined, the visitor will have to append a valid TOTP code (can match any of the secrets) after the URL key, separated by a colon.
+  - If both keys and TOTP have been defined the visitor has to provide both at once to get through, separated by a semicolon (`:`).
+  - Examples: `/?accesskey:123456` (if both keys and TOTP were defined) or `/?:123456` (if only TOTP were defined).
 * `x-nipw-key-isolation`: Either *"enabled" (default)* or "disabled" (case-insensitive).
   - This header is only processed once (duplicates are ignored).
   - When key isolation is enabled it prevents keys from being used by multiple IPs at the same time within the same whitelist; once an IP has been added to a whitelist the key it used can't be used again until the IP exits that particular whitelist.
@@ -484,10 +492,6 @@ The header names are case insensitive. Most of these headers can be used multipl
   - An IP that matches any of the deny countries will be rejected.
   - These headers will be ignored if any `-geoip-allow` header is defined.
   - [Private IPs](https://en.wikipedia.org/wiki/Private_network) always pass this check.
-* `x-nipw-totp`: Define a TOTP secret.
-  - Multiple such headers can be provided.
-  - If any `-totp` header is defined, the visitor will have to append a valid TOTP code matching one of the secrets to the URL key, separated by a colon. Examples: `/?accesskey:123456` (both key and TOTP are provided) or `/?:123456` (TOTP is provided but key isn't).
-  - If none of the secrets have been matched the request will be rejected.
 
 ℹ️ Please understand that GeoIP matching is far from perfect. This project uses a "lite" GeoIP database which is not super-accurate, but even the larger databases can make mistakes. Accept the fact that occasionally you will end up blocking (or allowing) an IP that shouldn't be.
 
@@ -499,19 +503,25 @@ The logic works in the following order:
 * _If any legacy config headers `x-nipw-netmask-allow` or `x-nipw-netmask-deny` have been defined, regardless of their content, request is rejected. (In version 1.7.0 these headers were deprecated in favor of more powerful IP filters implemented in the reverse proxy or firewall. To be safe, this rejection will prevent access through NIW instances that haven't updated their config.)_
 * If any exclusion IP range is defined and the IP matches any of them, request is approved.
 * If any GeoIP-allow countries are defined and the IP is not private and doesn't match any of them, request is rejected.
+  * If the IP cannot be mapped to a country it's treated as "does not match" and rejected.
 * If any GeoIP-deny countries are defined and the IP is not private and matches any of them, request is rejected.
-* If any TOTP secrets are defined and the visitor's URL TOTP code doesn't match any of them, request is rejected.
-* If any keys have been defined:
+  * If the IP cannot be mapped to a country it will pass this filter without any action being taken, but it will log a notice.
+
+* If any keys or TOTP secrets have been defined:
   * If visitor key is "LOGOUT" their IP is removed from the whitelist, request is rejected.
+    * This special keyword works without a TOTP code.
   * If the IP is found in the whitelist and has not expired (subject to both sliding and fixed timeout), request is approved.
-  * If the visitor's URL key doesn't match any of the defined keys, request is rejected.
-  * If key isolation is in effect and the visitor's key was already used by another IP in the whitelist, request is rejected.
-  * The IP is added to the whitelist, request is approved.
-* If no keys have been defined, request is approved.
+  * If any keys have been defined:
+    * If the visitor's URL key doesn't match any of the defined keys, request is rejected.
+    * If key isolation is in effect and the visitor's key was already used by another IP in the whitelist, request is rejected.
+  * If any TOTP secrets have been defined:
+    * If the visitor's TOTP code doesn't match any of them, request is rejected.
+  * If key and/or TOTP code match, the IP is added to the whitelist, request is approved.
+* If neither keys nor TOTP secrets have been defined, request is approved.
 
 > ℹ️ The whitelist is stored in RAM and will be lost every time you stop or restart the app (or its container).
 
-> ⚠️ Remember that whitelists with the same name (or the default whitelist if you don't specify one) are shared across multiple proxy hosts if they call the same NIW instance. It's best to use a different whitelist name for each proxy host to avoid unintended behavior.
+> 🚨 Whitelists with the same name (or the default whitelist if you don't specify one) are **shared** across multiple proxy hosts or even across different reverse proxies, if they use the same NIW instance! It's thus best to use a different whitelist name for each proxy host to avoid unintended behavior.
 
 ## 8. Credits
 
