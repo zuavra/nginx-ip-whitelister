@@ -1,5 +1,5 @@
 export default
-(CSRF_TOKEN, mapFactory) =>
+(CSRF_TOKEN, whitelistFactory) =>
 (_, res) => {
     res.local.logger.addMeta('ADMIN', 'DELETE');
 
@@ -36,7 +36,7 @@ export default
         }
     }
     else {
-        res.local.whitelistStore.set(name, mapFactory());
+        res.local.whitelistStore.set(name, whitelistFactory());
         res.local.logger.info(`${name ? `Whitelist "${name}"` : `Default whitelist`} was reset.`);
     }
 

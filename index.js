@@ -7,8 +7,7 @@ process.on('uncaughtException', e => {
 });
 
 import dotenv from 'dotenv';
-import appMaker from './lib/app.js';
-import factories from './lib/factories.js';
+import F from './lib/factories.js';
 
 import PJSON from './package.json' with {type: 'json'};
 const VERSION = PJSON?.version;
@@ -20,11 +19,11 @@ const LOG_LEVEL = String(process.env.LOG_LEVEL).toLowerCase();
 const ALLOWED_LOG_LEVELS = ['debug', 'info', 'notice', 'warn', 'error', 'crit'];
 const CSRF_TOKEN = Math.random().toString(36).substring(2);
 
-const globalLogger = factories.structLoggerFactory(LOG_LEVEL, ALLOWED_LOG_LEVELS);
+const globalLogger = F.logger(LOG_LEVEL, ALLOWED_LOG_LEVELS);
 globalLogger.notice(`App version ${VERSION} is starting.`);
 globalLogger.notice(`Log level is '${globalLogger.getLogLevel()}'.`);
 
-const app = appMaker(LOG_LEVEL, ALLOWED_LOG_LEVELS, CSRF_TOKEN);
+const app = F.app(LOG_LEVEL, ALLOWED_LOG_LEVELS, CSRF_TOKEN);
 
 globalLogger.notice(`Listening on ${HOST}:${PORT}.`);
 app.listen(PORT, HOST);

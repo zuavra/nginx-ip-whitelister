@@ -1,10 +1,10 @@
-import appMaker from '../lib/app.js';
+import F from '../lib/factories.js';
 import supertest from 'supertest';
 
 const ADMIN_TOKEN = 'random01234';
 
 const request = (logLevel) => supertest(
-    appMaker(
+    F.app(
         logLevel || 'crit',
         ['debug', 'info', 'notice', 'warn', 'error', 'crit'],
         ADMIN_TOKEN
