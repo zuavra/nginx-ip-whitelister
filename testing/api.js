@@ -285,24 +285,63 @@ await testcase("logout denies and removes previously allowed IP",
         .expect(403),
 ]);
 
-await testcase("admin IP delete removes previously allowed IP",
+await testcase("admin delete without token is forbidden",
 [
     R => R
-        .get('/verify')
+        .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
     R => R
-        .get('/verify')
+        .get(`/admin/delete?token=&ip=${IPV4_ONE}&whitelist=GOODLIST`)
+        .expect(403, 'CSRF ATTEMPT'),
+]);
+
+await testcase("admin delete with invalid whitelist cannot work",
+[
+    R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .expect(200),
+    R => R
+        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=${IPV4_ONE}&whitelist=BADLIST`)
+        .expect(400, 'NO SUCH WHITELIST'),
+]);
+
+await testcase("admin delete without ip makes no sense",
+[
+    R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .expect(200),
+    R => R
+        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=&whitelist=GOODLIST`)
+        .expect(400, 'IP REQUIRED'),
+]);
+
+await testcase("admin IP delete removes previously allowed IP",
+[
+    R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .expect(200),
+    R => R
+        .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
     R => R
-        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=${IPV4_ONE}&whitelist=`)
+        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=${IPV4_ONE}&whitelist=GOODLIST`)
         .expect(303),
     R => R
-        .get('/verify')
+        .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
@@ -311,21 +350,21 @@ await testcase("admin IP delete removes previously allowed IP",
 await testcase("admin list cleanup removes previously allowed IP",
 [
     R => R
-        .get('/verify')
+        .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
     R => R
-        .get('/verify')
+        .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
     R => R
-        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=all&whitelist=`)
+        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=all&whitelist=GOODLIST`)
         .expect(303),
     R => R
-        .get('/verify')
+        .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
