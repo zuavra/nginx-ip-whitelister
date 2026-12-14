@@ -1,10 +1,13 @@
 import appMaker from '../lib/app.js';
 import supertest from 'supertest';
 
+const ADMIN_TOKEN = 'random01234';
+
 const request = (logLevel) => supertest(
     appMaker(
         logLevel || 'crit',
-        ['debug', 'info', 'notice', 'warn', 'error', 'crit']
+        ['debug', 'info', 'notice', 'warn', 'error', 'crit'],
+        ADMIN_TOKEN
     ).__server
 );
 
@@ -296,7 +299,7 @@ await testcase("admin IP delete removes previously allowed IP",
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
     R => R
-        .get(`/admin/delete?ip=${IPV4_ONE}&whitelist=`)
+        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=${IPV4_ONE}&whitelist=`)
         .expect(303),
     R => R
         .get('/verify')
@@ -319,7 +322,7 @@ await testcase("admin list cleanup removes previously allowed IP",
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
     R => R
-        .get('/admin/delete?ip=all&whitelist=')
+        .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=all&whitelist=`)
         .expect(303),
     R => R
         .get('/verify')
