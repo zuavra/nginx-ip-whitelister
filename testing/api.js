@@ -1,11 +1,12 @@
 import FACTORIES from '../lib/factories.js';
 import supertest from 'supertest';
 import * as sinon from "sinon";
+import supportsColor from 'supports-color';
 
 const DEFAULT_LOG_LEVEL = 'crit';
 const ADMIN_TOKEN = 'random01234';
-const PASS_COLOR = '[\x1b[1m\x1b[32mPASS\x1b[0m';
-const FAIL_COLOR = '[\x1b[1m\x1b[31mFAIL\x1b[0m';
+const PASS_COLOR = supportsColor.stdout ? '\x1b[1m\x1b[32mPASS\x1b[0m' : 'PASS';
+const FAIL_COLOR = supportsColor.stdout ? '\x1b[1m\x1b[31mFAIL\x1b[0m' : 'FAIL';
 const KEY_LIST_ONE = ['GoodKey1', 'GoodKey2', 'GoodKey3'];
 const KEY_LIST_TWO = ['DifferentKeyA', 'DifferentKeyB'];
 const BAD_KEY = 'BadKey';
@@ -61,10 +62,10 @@ async function testcase(description, tests, logLevel) {
                 sinon.restore();
             }
             if (isLast) {
-                console.log(`${description} ${PASS_COLOR}#${i + 1}/${tests.length}]`);
+                console.log(`${description} [${PASS_COLOR}#${i + 1}/${tests.length}]`);
             }
         } catch (err) {
-            console.log(`${description} ${FAIL_COLOR}@${i + 1}/${tests.length}${err instanceof LogTestError ? '@log': ''}]: ${err.message}`)
+            console.log(`${description} [${FAIL_COLOR}@${i + 1}/${tests.length}${err instanceof LogTestError ? '@log': ''}]: ${err.message}`)
             sinon.restore();
             break;
         }
