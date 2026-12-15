@@ -15,6 +15,7 @@ export default F => (_, res) => {
         }
     }
     res.statusCode = 403;
-    res.local.logger.debug('No TOTP secrets matched. Rejected.');
+    res.local.logger.queue('No TOTP secrets matched.');
+    res.local.logger.debug('Rejected.');
     return res.end();
 };
