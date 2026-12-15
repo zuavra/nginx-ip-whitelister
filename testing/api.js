@@ -1,6 +1,5 @@
 import MAKE from '../lib/factories.js';
 import supertest from 'supertest';
-// import tap from "tap";
 import * as sinon from "sinon";
 
 const DEFAULT_LOG_LEVEL = 'crit';
@@ -12,7 +11,6 @@ const KEY_LIST_TWO = ['DifferentKeyA', 'DifferentKeyB'];
 const BAD_KEY = 'BadKey';
 const IPV4_ONE = '1.2.3.4';
 const IPV4_TWO = '5.6.7.8';
-const IPV4_PRIVATE = '10.0.0.1';
 
 const prepareTestApp = (F, logLevel) => supertest(
     MAKE.app.bind(F)(

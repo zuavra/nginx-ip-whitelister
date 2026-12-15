@@ -34,7 +34,6 @@
   },
   "devDependencies": {
     "sinon": "=22.1.0",
-    "supertest": "=7.2.2",
-    "tap": "=21.8.2"
+    "supertest": "=7.2.2"
   }
 }
