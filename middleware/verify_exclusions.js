@@ -1,6 +1,4 @@
-export default
-(netmaskFactory) =>
-(_, res) => {
+export default F => (_, res) => {
     if (res.local.anyLegacyNetmasks) {
         res.statusCode = 403;
         res.local.logger.debug('Legacy netmask detected. Rejected.');
@@ -11,7 +9,7 @@ export default
     if (exclusions.length) {
         for (let i = 0; i < exclusions.length; i++) {
             const netmask = exclusions[i];
-            const range = netmaskFactory(netmask);
+            const range = F.netmask(netmask);
             if (range.contains(res.local.forwardedIP)) {
                 res.statusCode = 200;
                 res.local.logger.debug(`IP matched exclusion range ${netmask}. Allowed.`);

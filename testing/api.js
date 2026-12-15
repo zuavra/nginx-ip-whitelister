@@ -1,4 +1,4 @@
-import MAKE from '../lib/factories.js';
+import FACTORIES from '../lib/factories.js';
 import supertest from 'supertest';
 import * as sinon from "sinon";
 
@@ -12,8 +12,8 @@ const BAD_KEY = 'BadKey';
 const IPV4_ONE = '1.2.3.4';
 const IPV4_TWO = '5.6.7.8';
 
-const prepareTestApp = (F, logLevel) => supertest(
-    MAKE.app.bind(F)(
+const prepareTestApp = (logLevel) => supertest(
+    FACTORIES.app(
         logLevel || DEFAULT_LOG_LEVEL,
         ['debug', 'info', 'notice', 'warn', 'error', 'crit'],
         ADMIN_TOKEN
@@ -38,8 +38,8 @@ class CaptureConsole {
     }
 }
 
-async function testcase(description, tests, logLevel, mocks) {
-    const R = prepareTestApp(MAKE, logLevel);
+async function testcase(description, tests, logLevel) {
+    const R = prepareTestApp(logLevel);
     for (let i = 0; i < tests.length; i++) {
         const isLast = !(i < tests.length - 1);
         try {
@@ -49,7 +49,7 @@ async function testcase(description, tests, logLevel, mocks) {
             } else {
                 const CC = new CaptureConsole();
                 if (T.logTester) {
-                    sinon.replace(MAKE, 'console', CC);
+                    sinon.replace(FACTORIES, 'console', CC);
                 }
                 if (T.mocks) {
                     T.mocks.map((M) => sinon.replace(M.target, M.prop, M.mock));
@@ -419,7 +419,7 @@ await testcase("private IP passes both allow and deny geoip",
         .expect(200),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(true),
         },
@@ -441,12 +441,12 @@ await testcase("non-private IP fails allow geoip if unresolved country",
         .expect(403),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({}),
         }
@@ -467,12 +467,12 @@ await testcase("non-private IP passes deny geoip if unresolved country",
         .expect(200),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({}),
         }
@@ -494,12 +494,12 @@ await testcase("non-private IP fails allow geoip if country not allowed",
         .expect(403),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({country: {iso_code: 'UK'}}),
         }
@@ -523,12 +523,12 @@ await testcase("non-private IP passes allow geoip if country is allowed",
         .expect(200),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({country: {iso_code: 'DE'}}),
         }
@@ -551,12 +551,12 @@ await testcase("non-private IP fails deny geoip if country is denied",
         .expect(403),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({country: {iso_code: 'FR'}}),
         }
@@ -579,12 +579,12 @@ await testcase("non-private IP passes deny geoip if country not denied",
         .expect(200),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({country: {iso_code: 'DE'}}),
         }
@@ -610,12 +610,12 @@ await testcase("non-private IP passes geoip if same country both allowed and den
         .expect(200),
     mocks: [
         {
-            target: MAKE,
+            target: FACTORIES,
             prop: 'isPrivateIP',
             mock: sinon.fake.returns(false),
         },
         {
-            target: MAKE.geoIP,
+            target: FACTORIES.geoIP,
             prop: 'get',
             mock: sinon.fake.returns({country: {iso_code: 'DE'}}),
         }

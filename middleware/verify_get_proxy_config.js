@@ -1,6 +1,4 @@
-export default
-(urlFactory, parseInterval) =>
-(req, res) => {
+export default F => (req, res) => {
     const allHeaders = req.headersDistinct || {};
     const getHeaders = headerName => Array.isArray(allHeaders[headerName]) ? allHeaders[headerName] : [];
     // extract and preserve proxy parameters
@@ -11,12 +9,12 @@ export default
     res.local.badCountries = getHeaders('x-nipw-geoip-deny');
     res.local.excludeRanges = getHeaders('x-nipw-ip-exclude'); 
     res.local.anyLegacyNetmasks = !!(getHeaders('x-nipw-netmask-allow').length || getHeaders('x-nipw-netmask-deny').length);
-    res.local.fixedTimeout = parseInterval(getHeaders('x-nipw-fixed-timeout')[0] || '') || 72e5;
-    res.local.slidingTimeout = parseInterval(getHeaders('x-nipw-sliding-timeout')[0] || '') || 3e5;
+    res.local.fixedTimeout = F.timeLib.parseInterval(getHeaders('x-nipw-fixed-timeout')[0] || '') || 72e5;
+    res.local.slidingTimeout = F.timeLib.parseInterval(getHeaders('x-nipw-sliding-timeout')[0] || '') || 3e5;
     res.local.originalURI = getHeaders('x-original-uri')[0] || '';
     res.local.forwardedIP = getHeaders('x-forwarded-for')[0] || '';
     // extract query string values in format ?key:totp
-    const url = urlFactory(res.local.originalURI, 'http://ignore.this');
+    const url = F.parsedURL(res.local.originalURI, 'http://ignore.this');
     const params = (url.search || '').match(/^\?([^:]*)(?::([^:]+))?/) || [];
     res.local.visitorKey = params[1] || '';
     res.local.visitorTOTP = params[2] || '';

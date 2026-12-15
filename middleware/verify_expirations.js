@@ -1,9 +1,7 @@
-export default
-(dateFactory) =>
-(_, res) => {
+export default F => (_, res) => {
     const deleted = 0;
     for (const [fwdIP, entry] of res.local.whitelist) {
-        const now = dateFactory().getTime();
+        const now = F.date().getTime();
         if (now - entry.createdAt > res.local.fixedTimeout
             || now - entry.lastUpdatedAt > res.local.slidingTimeout
         ) {

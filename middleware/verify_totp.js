@@ -1,6 +1,4 @@
-export default
-(calculateTOTP) =>
-(_, res) => {
+export default F => (_, res) => {
     if (res.local.totpSecrets.length === 0) {
         res.local.logger.queue(`No TOTP defined.`);
         return;
@@ -8,7 +6,7 @@ export default
     if (res.local.visitorTOTP) {
         const secrets = res.local.totpSecrets;
         for (let i = 0; i < secrets.length; i++) {
-            const totp = calculateTOTP(secrets[i]);
+            const totp = F.calculateTOTP(secrets[i]);
             if (totp === res.local.visitorTOTP) {
                 res.local.logger.elevate('notice');
                 res.local.logger.queue(`TOTP matched secret #${i}.`);

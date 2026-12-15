@@ -1,11 +1,9 @@
-export default
-(dateFactory) =>
-(_, res) => {
+export default F => (_, res) => {
     if (res.local.accessKeys.length === 0 && res.local.totpSecrets.length === 0) {
         return;
     }
 
-    const now = dateFactory().getTime();
+    const now = F.date().getTime();
     res.local.whitelist.set(res.local.forwardedIP, {
         createdAt: now,
         lastUpdatedAt: now,

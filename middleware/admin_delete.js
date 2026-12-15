@@ -1,10 +1,8 @@
-export default
-(CSRF_TOKEN, whitelistFactory) =>
-(_, res) => {
+export default (F, antiCsrfToken) => (_, res) => {
     res.local.logger.addMeta('ADMIN', 'DELETE');
 
     const token = res.local.URL.searchParams.get('token') || '';
-    if (CSRF_TOKEN !== token) {
+    if (antiCsrfToken !== token) {
         res.statusCode = 403;
         res.local.logger.warn(`Missing anti-CSRF token.`);
         return res.end('CSRF ATTEMPT');
@@ -36,7 +34,7 @@ export default
         }
     }
     else {
-        res.local.whitelistStore.set(name, whitelistFactory());
+        res.local.whitelistStore.set(name, F.whitelist());
         res.local.logger.info(`${name ? `Whitelist "${name}"` : `Default whitelist`} was reset.`);
     }
 

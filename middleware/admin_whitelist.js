@@ -1,17 +1,15 @@
-export default
-(CSRF_TOKEN, dateFactory, geoIP, humanInterval, logTimestamp, htmlResources) =>
-(_, res) => {
+export default (F, antiCsrfToken) => (_, res) => {
     res.local.logger.addMeta('ADMIN', 'STATUS');
     res.statusCode = 200;
-    const now = dateFactory();
+    const now = F.date();
 
     res.write('<head>');
     res.write('<title>Whitelist overview</title>');
     res.write('<script type="text/javascript">');
-    res.write(htmlResources.js);
+    res.write(F.static.js);
     res.write('</script>');
     res.write('<style type="text/css">');
-    res.write(htmlResources.css);
+    res.write(F.static.css);
     res.write('</style>');
     res.write('</head>');
     res.write('<body>');
@@ -21,20 +19,20 @@ export default
         res.write('<table class="store-list">');
         res.write(`<caption>${name ? `Whitelist "${name}"` : 'Default whitelist'}</caption>`);
         res.write('<thead><tr><th>IP<th>Key<th>Country<th>Created<th>(expires in)<th>Last accessed<th>(expires in)');
-        if (whitelist.size === 0) res.write('<th>&nbsp;'); else res.write(`<th><a class="kill" href="/admin/delete?token=${CSRF_TOKEN}&whitelist=${name}&ip=all">kill all</a>`);
+        if (whitelist.size === 0) res.write('<th>&nbsp;'); else res.write(`<th><a class="kill" href="/admin/delete?token=${antiCsrfToken}&whitelist=${name}&ip=all">kill all</a>`);
         res.write('<tbody>');
         for (const [ip, entry] of whitelist) {
             res.write(`<tr><td class="${ip === res.local.remoteIP ? 'you' : ''}">${ip}`);
             res.write(`<td>${entry.usedKey[0] + '...'}`);
-            res.write(`<td>${geoIP.get(ip)?.country?.iso_code || '&mdash;'}`);
+            res.write(`<td>${F.geoIP.get(ip)?.country?.iso_code || '&mdash;'}`);
 
-            res.write(`<td>${logTimestamp(dateFactory, entry.createdAt)}`);
-            res.write(`<td class="expiration">${humanInterval(entry.createdAt + entry.fixedTimeout - now) || 'expired!'}`);
+            res.write(`<td>${F.timeLib.logTimestamp(F.date, entry.createdAt)}`);
+            res.write(`<td class="expiration">${F.timeLib.humanInterval(entry.createdAt + entry.fixedTimeout - now) || 'expired!'}`);
 
-            res.write(`<td>${logTimestamp(dateFactory, entry.lastUpdatedAt)}`);
-            res.write(`<td class="expiration">${humanInterval(entry.lastUpdatedAt + entry.slidingTimeout - now) || 'expired!'}`);
+            res.write(`<td>${F.timeLib.logTimestamp(F.date, entry.lastUpdatedAt)}`);
+            res.write(`<td class="expiration">${F.timeLib.humanInterval(entry.lastUpdatedAt + entry.slidingTimeout - now) || 'expired!'}`);
 
-            res.write(`<td><a class="del" href="/admin/delete?token=${CSRF_TOKEN}&ip=${encodeURI(ip)}&whitelist=${encodeURI(name)}" title="kick out this IP">delete</a>`);
+            res.write(`<td><a class="del" href="/admin/delete?token=${antiCsrfToken}&ip=${encodeURI(ip)}&whitelist=${encodeURI(name)}" title="kick out this IP">delete</a>`);
         }
         res.write('</table>');
     }

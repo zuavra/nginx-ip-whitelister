@@ -1,14 +1,14 @@
-export default (T) => (_, res) => {
+export default F => (_, res) => {
     const allow = res.local.goodCountries;
     const deny = res.local.badCountries;
 
     if ((allow.length || deny.length)) {
-        if (T.isPrivateIP(res.local.forwardedIP)) {
+        if (F.isPrivateIP(res.local.forwardedIP)) {
             res.local.logger.queue('Forwarded IP is private, skips country check.');
             return;
         }
 
-        const geoLocation = T.geoIP.get(res.local.forwardedIP);
+        const geoLocation = F.geoIP.get(res.local.forwardedIP);
         const countryCode = geoLocation?.country?.iso_code;
 
         if (countryCode) {
