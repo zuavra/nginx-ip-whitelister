@@ -40,7 +40,7 @@ class CaptureConsole {
     }
 }
 
-async function testcase(description, tests, logLevel) {
+async function testcase(description, tests, logLevel, mocks) {
     const R = prepareTestApp(MAKE, logLevel);
     for (let i = 0; i < tests.length; i++) {
         const isLast = !(i < tests.length - 1);
@@ -54,7 +54,7 @@ async function testcase(description, tests, logLevel) {
                     sinon.replace(MAKE, 'console', CC);
                 }
                 if (T.mocks) {
-                    T.mocks.map((M) => sinon.replace(MAKE, M.prop, M.mock));
+                    T.mocks.map((M) => sinon.replace(M.target, M.prop, M.mock));
                 }
                 await T.request(R);
                 if (T.logTester) {
@@ -411,26 +411,222 @@ await testcase("admin list cleanup removes previously allowed IP",
         .expect(403),
 ]);
 
-
-await testcase("private IP skips both allow and deny geoip",
+await testcase("private IP passes both allow and deny geoip",
 [{
     request: R => R
         .get('/verify')
-        .set('x-forwarded-for', IPV4_PRIVATE)
+        .set('x-forwarded-for', '<MOCKED>')
         .set('x-nipw-geoip-allow', 'DE')
         .set('x-nipw-geoip-deny', 'FR')
         .expect(200),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(true),
+        },
+    ],
     logTester: messages => {
         if (!messages[0].msg.includes('Forwarded IP is private, skips country check.')) {
-            throw new LogTestError("private IP not mentioned in log");
+            throw new LogTestError("expected message not seen");
         }
     },
 }], 'debug');
 
-// unresolved country with non-private IP fails allow geoip
-// unresolved country with non-private IP passes deny geoip
-// non-private IP fails allow geoip with disallowed country
-// non-private IP passes allow geoip with allowed country
-// non-private IP fails deny geoip with denied country
-// non-private IP fails deny geoip with undenied country
+await testcase("non-private IP fails allow geoip if unresolved country",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-allow', 'DE')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(403),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('Did not match any allowed countries.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("non-private IP passes deny geoip if unresolved country",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(200),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('Could not determine country, cannot deny.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("non-private IP fails allow geoip if country not allowed",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-allow', 'DE')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(403),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({country: {iso_code: 'UK'}}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('Did not match any allowed countries.')
+            || messages[0].meta.forwarded_ip_country != 'UK'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("non-private IP passes allow geoip if country is allowed",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-allow', 'DE')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(200),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({country: {iso_code: 'DE'}}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP matched allowed country DE.')
+            || messages[0].meta.forwarded_ip_country != 'DE'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("non-private IP fails deny geoip if country is denied",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(403),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({country: {iso_code: 'FR'}}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP matched denied country FR.')
+            || messages[0].meta.forwarded_ip_country != 'FR'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("non-private IP passes deny geoip if country not denied",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(200),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({country: {iso_code: 'DE'}}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP did not match any denied country.')
+            || messages[0].meta.forwarded_ip_country != 'DE'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+
 // non-private IP passes geoip with country both allowed and denied
+await testcase("non-private IP passes geoip if same country both allowed and denied",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', '<MOCKED>')
+        .set('x-nipw-geoip-allow', 'DE')
+        .set('x-nipw-geoip-deny', 'DE')
+        .expect(200),
+    mocks: [
+        {
+            target: MAKE,
+            prop: 'isPrivateIP',
+            mock: sinon.fake.returns(false),
+        },
+        {
+            target: MAKE.geoIP,
+            prop: 'get',
+            mock: sinon.fake.returns({country: {iso_code: 'DE'}}),
+        }
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP matched allowed country DE.')
+            || messages[0].meta.forwarded_ip_country != 'DE'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');

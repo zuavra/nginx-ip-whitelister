@@ -1,16 +1,14 @@
-export default
-(geoIP, isPrivateIP) =>
-(_, res) => {
+export default (T) => (_, res) => {
     const allow = res.local.goodCountries;
     const deny = res.local.badCountries;
 
     if ((allow.length || deny.length)) {
-        if (isPrivateIP(res.local.forwardedIP)) {
+        if (T.isPrivateIP(res.local.forwardedIP)) {
             res.local.logger.queue('Forwarded IP is private, skips country check.');
             return;
         }
 
-        const geoLocation = geoIP.get(res.local.forwardedIP);
+        const geoLocation = T.geoIP.get(res.local.forwardedIP);
         const countryCode = geoLocation?.country?.iso_code;
 
         if (countryCode) {
@@ -24,7 +22,8 @@ export default
                 return;
             }
             res.statusCode = 403;
-            res.local.logger.warn('Did not match any allowed countries. Rejected.');
+            res.local.logger.queue('Did not match any allowed countries.');
+            res.local.logger.warn('Rejected.');
             return res.end();
         }
 
@@ -36,9 +35,11 @@ export default
             }
             if (deny.indexOf(countryCode) != -1) {
                 res.statusCode = 403;
-                res.local.logger.warn(`IP matched denied country ${countryCode}. Rejected.`);
+                res.local.logger.queue(`IP matched denied country ${countryCode}.`);
+                res.local.logger.warn(`Rejected.`);
                 return res.end();
             }
+            res.local.logger.queue(`IP did not match any denied country.`);
         }
     }
 };
