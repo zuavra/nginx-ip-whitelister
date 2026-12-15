@@ -1,36 +1,76 @@
 import MAKE from '../lib/factories.js';
 import supertest from 'supertest';
-import tap from "tap";
+// import tap from "tap";
 import * as sinon from "sinon";
 
+const DEFAULT_LOG_LEVEL = 'crit';
 const ADMIN_TOKEN = 'random01234';
+const PASS_COLOR = '[\x1b[1m\x1b[32mPASS\x1b[0m';
+const FAIL_COLOR = '[\x1b[1m\x1b[31mFAIL\x1b[0m';
 const KEY_LIST_ONE = ['GoodKey1', 'GoodKey2', 'GoodKey3'];
 const KEY_LIST_TWO = ['DifferentKeyA', 'DifferentKeyB'];
 const BAD_KEY = 'BadKey';
 const IPV4_ONE = '1.2.3.4';
 const IPV4_TWO = '5.6.7.8';
+const IPV4_PRIVATE = '10.0.0.1';
 
-const request = (logLevel) => supertest(
-    MAKE.app(
-        logLevel || 'crit',
+const prepareTestApp = (F, logLevel) => supertest(
+    MAKE.app.bind(F)(
+        logLevel || DEFAULT_LOG_LEVEL,
         ['debug', 'info', 'notice', 'warn', 'error', 'crit'],
         ADMIN_TOKEN
     ).__server
 );
 
+class LogTestError extends Error { }
+
+class CaptureConsole {
+    entries = [];
+    log(...args) {
+        try {
+            const json = JSON.parse(args[0]);
+            this.entries.push(json);
+        } catch (e) {}
+    }
+    getEntries() {
+        return this.entries;
+    }
+    reset() {
+        entries = [];
+    }
+}
+
 async function testcase(description, tests, logLevel) {
-    const R = request(logLevel);
+    const R = prepareTestApp(MAKE, logLevel);
     for (let i = 0; i < tests.length; i++) {
         const isLast = !(i < tests.length - 1);
         try {
-            await tests[i](R);
+            const T = tests[i];
+            if ('function' === typeof (T)) {
+                await T(R);
+            } else {
+                const CC = new CaptureConsole();
+                if (T.logTester) {
+                    sinon.replace(MAKE, 'console', CC);
+                }
+                if (T.mocks) {
+                    T.mocks.map((M) => sinon.replace(MAKE, M.prop, M.mock));
+                }
+                await T.request(R);
+                if (T.logTester) {
+                    T.logTester(CC.getEntries());
+                }
+                sinon.restore();
+            }
             if (isLast) {
-                console.log(`${description} [\x1b[1m\x1b[32mPASS\x1b[0m#${i + 1}/${tests.length}]`);
+                console.log(`${description} ${PASS_COLOR}#${i + 1}/${tests.length}]`);
             }
         } catch (err) {
-            console.log(`${description} [\x1b[1m\x1b[31mFAIL\x1b[0m@${i + 1}/${tests.length}]: ${err.message}`)
+            console.log(`${description} ${FAIL_COLOR}@${i + 1}/${tests.length}${err instanceof LogTestError ? '@log': ''}]: ${err.message}`)
+            sinon.restore();
             break;
         }
+        sinon.restore();
     }
 }
 
@@ -370,3 +410,27 @@ await testcase("admin list cleanup removes previously allowed IP",
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
 ]);
+
+
+await testcase("private IP skips both allow and deny geoip",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_PRIVATE)
+        .set('x-nipw-geoip-allow', 'DE')
+        .set('x-nipw-geoip-deny', 'FR')
+        .expect(200),
+    logTester: messages => {
+        if (!messages[0].msg.includes('Forwarded IP is private, skips country check.')) {
+            throw new LogTestError("private IP not mentioned in log");
+        }
+    },
+}], 'debug');
+
+// unresolved country with non-private IP fails allow geoip
+// unresolved country with non-private IP passes deny geoip
+// non-private IP fails allow geoip with disallowed country
+// non-private IP passes allow geoip with allowed country
+// non-private IP fails deny geoip with denied country
+// non-private IP fails deny geoip with undenied country
+// non-private IP passes geoip with country both allowed and denied
