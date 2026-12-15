@@ -1,10 +1,17 @@
-import F from '../lib/factories.js';
+import MAKE from '../lib/factories.js';
 import supertest from 'supertest';
+import tap from "tap";
+import * as sinon from "sinon";
 
 const ADMIN_TOKEN = 'random01234';
+const KEY_LIST_ONE = ['GoodKey1', 'GoodKey2', 'GoodKey3'];
+const KEY_LIST_TWO = ['DifferentKeyA', 'DifferentKeyB'];
+const BAD_KEY = 'BadKey';
+const IPV4_ONE = '1.2.3.4';
+const IPV4_TWO = '5.6.7.8';
 
 const request = (logLevel) => supertest(
-    F.app(
+    MAKE.app(
         logLevel || 'crit',
         ['debug', 'info', 'notice', 'warn', 'error', 'crit'],
         ADMIN_TOKEN
@@ -26,12 +33,6 @@ async function testcase(description, tests, logLevel) {
         }
     }
 }
-
-const KEY_LIST_ONE = ['GoodKey1', 'GoodKey2', 'GoodKey3'];
-const KEY_LIST_TWO = ['DifferentKeyA', 'DifferentKeyB'];
-const BAD_KEY = 'BadKey';
-const IPV4_ONE = '1.2.3.4';
-const IPV4_TWO = '5.6.7.8';
 
 await testcase("invalid URL // gets 500",
 [
