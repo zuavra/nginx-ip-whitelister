@@ -62,7 +62,7 @@ async function testcase(description, tests, logLevel) {
                 sinon.restore();
             }
             if (isLast) {
-                console.log(`${description} [${PASS_COLOR}#${i + 1}/${tests.length}]`);
+                console.log(`${description} [${PASS_COLOR}#${i + 1}/${tests.length}${T.logTester ? '+log': ''}]`);
             }
         } catch (err) {
             console.log(`${description} [${FAIL_COLOR}@${i + 1}/${tests.length}${err instanceof LogTestError ? '@log': ''}]: ${err.message}`)
@@ -624,6 +624,183 @@ await testcase("non-private IP passes geoip if same country both allowed and den
     logTester: messages => {
         if (!messages[0].msg.includes('IP matched allowed country DE.')
             || messages[0].meta.forwarded_ip_country != 'DE'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("whitelist entry expires after fixed timeout",
+[{
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '1m')
+        .set('x-nipw-sliding-timeout', '6h')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(0),
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => { },
+}, {
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '1m')
+        .set('x-nipw-sliding-timeout', '6h')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(30*1e3),
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP found in whitelist.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}, {
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '1m')
+        .set('x-nipw-sliding-timeout', '6h')
+        .expect(403),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(61*1e3),
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('1 expired key(s) deleted from whitelist.')
+            || !messages[0].msg.includes('IP not found in whitelist.')
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("whitelist entry expires after sliding timeout",
+[{
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '6h')
+        .set('x-nipw-sliding-timeout', '1m')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(0),
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => { },
+}, {
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '6h')
+        .set('x-nipw-sliding-timeout', '1m')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(1e3 * 30), // first test at 30s < 1m, slide passes and gets updated at 30s
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP found in whitelist.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}, {
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '6h')
+        .set('x-nipw-sliding-timeout', '1m')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(1e3 * (30 + 59)), // passes, last update now at 89
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('IP found in whitelist.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}, {
+    request: R => R
+        .get('/verify?GOODLIST')
+        .set('x-nipw-key', KEY_LIST_ONE)
+        .set('x-original-uri', `/`)
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-fixed-timeout', '6h')
+        .set('x-nipw-sliding-timeout', '1m')
+        .expect(403),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'date',
+            mock: sinon.fake.returns({
+                getTime: sinon.fake.returns(1e3 * (30 + 59 + 61)), // fails because more than 1m passed
+                getTimezoneOffset: () => 0,
+                toISOString: () => "",
+            }),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('1 expired key(s) deleted from whitelist.')
+            || !messages[0].msg.includes('IP not found in whitelist.')
         ) {
             throw new LogTestError("expected message not seen");
         }
