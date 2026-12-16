@@ -9,7 +9,7 @@ export default F => (_, res) => {
         lastUpdatedAt: now,
         usedKey: res.local.visitorKey,
         countryCode: res.local.ipCountryCode || '',
-        // FIXME: these are added to be shown in admin, but they can be different per proxy host
+        // FIXME: these are added so a countdown can be shown in admin, but they can be different per proxy host
         fixedTimeout: res.local.fixedTimeout,
         slidingTimeout: res.local.slidingTimeout,
     });

@@ -45,6 +45,7 @@ async function testcase(description, tests, logLevel) {
         const isLast = !(i < tests.length - 1);
         try {
             const T = tests[i];
+            let extra = '';
             if ('function' === typeof (T)) {
                 await T(R);
             } else {
@@ -53,16 +54,18 @@ async function testcase(description, tests, logLevel) {
                     sinon.replace(FACTORIES, 'console', CC);
                 }
                 if (T.mocks) {
+                    extra = extra + 'M';
                     T.mocks.map((M) => sinon.replace(M.target, M.prop, M.mock));
                 }
                 await T.request(R);
                 if (T.logTester) {
+                    extra = extra + 'L';
                     T.logTester(CC.getEntries());
                 }
                 sinon.restore();
             }
             if (isLast) {
-                console.log(`${description} [${PASS_COLOR}#${i + 1}/${tests.length}${T.logTester ? '+log': ''}]`);
+                console.log(`${description} [${PASS_COLOR}#${i + 1}/${tests.length}${extra ? '+' + extra : ''}]`);
             }
         } catch (err) {
             console.log(`${description} [${FAIL_COLOR}@${i + 1}/${tests.length}${err instanceof LogTestError ? '@log': ''}]: ${err.message}`)
@@ -282,7 +285,7 @@ await testcase("IP whitelisted in one list doesn't allow access to another list"
         .expect(403),
 ]);
 
-await testcase("once whitelisted, IP passes config with different keys even with bad key",
+await testcase("once whitelisted, IP passes even with bad key",
 [
     R => R
         .get('/verify?SameList')
@@ -651,7 +654,7 @@ await testcase("whitelist entry expires after fixed timeout",
             }),
         },
     ],
-    logTester: messages => { },
+    logTester: _ => { },
 }, {
     request: R => R
         .get('/verify?GOODLIST')
@@ -727,7 +730,7 @@ await testcase("whitelist entry expires after sliding timeout",
             }),
         },
     ],
-    logTester: messages => { },
+    logTester: _ => { },
 }, {
     request: R => R
         .get('/verify?GOODLIST')
@@ -806,3 +809,118 @@ await testcase("whitelist entry expires after sliding timeout",
         }
     },
 }], 'debug');
+
+await testcase("request with good TOTP gets allowed and whitelisted",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-original-uri', '/?:123456')
+        .set('x-nipw-totp', '<MOCKED>')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'calculateTOTP',
+            mock: sinon.fake.returns('123456'),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('TOTP matched secret #0.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}, {
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-original-uri', '/')
+        .set('x-nipw-totp', '<MOCKED>')
+        .expect(200),
+    logTester: _ => { },
+}], 'debug');
+
+await testcase("request with bad TOTP gets denied",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-original-uri', '/?:000000')
+        .set('x-nipw-totp', '<MOCKED>')
+        .expect(403),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'calculateTOTP',
+            mock: sinon.fake.returns('123456'),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('No TOTP secrets matched.')) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}], 'debug');
+
+await testcase("request that matches both key and TOTP gets whitelisted",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-totp', '<MOCKED>')
+        .set('x-nipw-key', 'GOODKEY')
+        .set('x-original-uri', '/?GOODKEY:123456')
+        .expect(200),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'calculateTOTP',
+            mock: sinon.fake.returns('123456'),
+        },
+    ],
+    logTester: messages => {
+        if (!messages[0].msg.includes('TOTP matched secret #0.')
+            || !messages[0].msg.includes('Matched key #0.')
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    },
+}, {
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-original-uri', '/')
+        .set('x-nipw-totp', '<MOCKED>')
+        .set('x-nipw-key', 'GOODKEY')
+        .expect(200),
+    logTester: _ => { },
+}], 'debug');
+
+await testcase("if both key and TOTP are required, only giving key is not enough",
+[
+    R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-totp', '<MOCKED>')
+        .set('x-nipw-key', 'GOODKEY')
+        .set('x-original-uri', '/?GOODKEY')
+        .expect(403),
+]);
+
+await testcase("if both key and TOTP are required, only giving TOTP is not enough",
+[{
+    request: R => R
+        .get('/verify')
+        .set('x-forwarded-for', IPV4_ONE)
+        .set('x-nipw-totp', '<MOCKED>')
+        .set('x-nipw-key', 'GOODKEY')
+        .set('x-original-uri', '/?:123456')
+        .expect(403),
+    mocks: [
+        {
+            target: FACTORIES,
+            prop: 'calculateTOTP',
+            mock: sinon.fake.returns('123456'),
+        },
+    ],
+}]);
