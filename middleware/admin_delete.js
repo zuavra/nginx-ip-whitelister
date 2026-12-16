@@ -7,7 +7,6 @@ export default (F, antiCsrfToken) => (_, res) => {
         res.local.logger.warn(`Missing anti-CSRF token.`);
         return res.end('CSRF ATTEMPT');
     }
-
     const name = res.local.URL.searchParams.get('whitelist') || '';
     if (!res.local.whitelistStore.has(name)) {
         res.statusCode = 400;
