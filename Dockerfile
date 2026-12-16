@@ -1,6 +1,6 @@
 FROM node:26 AS build
 WORKDIR /opt/niw
-COPY LICENSE index.js dbip-country-lite-2026-07.mmdb package.json package-lock.json ./
+COPY LICENSE index.js dbip-country-lite-*-*.mmdb package.json package-lock.json ./
 COPY lib ./lib
 COPY middleware ./middleware
 COPY static ./static
