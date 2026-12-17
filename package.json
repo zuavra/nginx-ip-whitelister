@@ -1,6 +1,6 @@
 {
   "name": "nginx-ip-whitelister",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Forward authenticator for Nginx auth_request or Caddy forward_auth that whitelists remote IP address if a key is presented in URL.",
   "main": "index.js",
   "type": "module",
