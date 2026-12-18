@@ -38,7 +38,8 @@ export default (F, antiCsrfToken) => (_, res) => {
     }
     res.write('</body>');
 
-    res.local.logger.setStatusCode(res.statusCode = 200);
+    res.statusCode = 200;
+    res.local.logger.setStatusCode(res.statusCode);
     res.local.logger.info('Viewed whitelist status.');
     res.end();
 };

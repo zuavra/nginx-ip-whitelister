@@ -9,7 +9,8 @@ export default (_, res) => {
             if (res.local.keyIsolation) {
                 for (const [fwdIP, entry] of res.local.whitelist) {
                     if (res.local.visitorKey === entry.usedKey) {
-                        res.local.logger.setStatusCode(res.statusCode = 403);
+                        res.statusCode = 403;
+                        res.local.logger.setStatusCode(res.statusCode);
                         res.local.logger.queue(`Key is being used by IP ${fwdIP}.`);
                         res.local.logger.setBadReject();
                         res.local.logger.notice(`Rejected.`);
@@ -22,7 +23,8 @@ export default (_, res) => {
             return;
         }
     }
-    res.local.logger.setStatusCode(res.statusCode = 403);
+    res.statusCode = 403;
+    res.local.logger.setStatusCode(res.statusCode);
     res.local.logger.queue('No keys matched.');
     res.local.logger.setBadReject();
     res.local.logger.warn('Rejected.');
