@@ -10,6 +10,7 @@ export default (_, res) => {
             res.local.whitelist.delete(res.local.forwardedIP);
             res.local.logger.elevate('notice');
             res.local.logger.queue('IP deleted.');
+            res.local.logger.addMeta('action', 'VERIFY_LOGOUT');
         }
         else {
             res.local.logger.setBadReject();
@@ -17,7 +18,6 @@ export default (_, res) => {
         }
         res.statusCode = 403;
         res.local.logger.setStatusCode(res.statusCode);
-        res.local.logger.addMeta('action', 'VERIFY_LOGOUT');
         res.local.logger.debug('Rejected.');
         return res.end();
     }
