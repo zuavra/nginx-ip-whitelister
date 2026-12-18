@@ -1,5 +1,5 @@
 export default (F, antiCsrfToken) => (_, res) => {
-    res.local.logger.addMeta('ADMIN', 'DELETE');
+    res.local.logger.addMeta('action', 'ADMIN_DELETE');
 
     const token = res.local.URL.searchParams.get('token') || '';
     if (antiCsrfToken !== token) {

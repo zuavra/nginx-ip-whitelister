@@ -1,6 +1,4 @@
 export default (F, antiCsrfToken) => (_, res) => {
-    res.local.logger.addMeta('ADMIN', 'STATUS');
-
     const now = F.date();
 
     res.write('<head>');
@@ -40,6 +38,7 @@ export default (F, antiCsrfToken) => (_, res) => {
 
     res.statusCode = 200;
     res.local.logger.setStatusCode(res.statusCode);
+    res.local.logger.addMeta('action', 'ADMIN_STATUS');
     res.local.logger.info('Viewed whitelist status.');
     res.end();
 };
