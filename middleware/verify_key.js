@@ -11,6 +11,7 @@ export default (_, res) => {
                     if (res.local.visitorKey === entry.usedKey) {
                         res.statusCode = 403;
                         res.local.logger.queue(`Key is being used by IP ${fwdIP}.`);
+                        res.local.logger.setBadReject();
                         res.local.logger.notice(`Rejected.`);
                         return res.end();
                     }
@@ -23,6 +24,7 @@ export default (_, res) => {
     }
     res.statusCode = 403;
     res.local.logger.queue('No keys matched.');
+    res.local.logger.setBadReject();
     res.local.logger.warn('Rejected.');
     return res.end();
 };

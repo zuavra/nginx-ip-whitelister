@@ -8,6 +8,7 @@ export default F => (_, res) => {
         for (let i = 0; i < secrets.length; i++) {
             const totp = F.calculateTOTP(secrets[i]);
             if (totp === res.local.visitorTOTP) {
+                // FIXME: scrub totp code
                 res.local.logger.elevate('notice');
                 res.local.logger.queue(`TOTP matched secret #${i}.`);
                 return;
@@ -16,6 +17,7 @@ export default F => (_, res) => {
     }
     res.statusCode = 403;
     res.local.logger.queue('No TOTP secrets matched.');
+    res.local.logger.setBadReject();
     res.local.logger.debug('Rejected.');
     return res.end();
 };

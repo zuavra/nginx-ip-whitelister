@@ -13,6 +13,7 @@ export default F => (req, res) => {
     res.local.slidingTimeout = F.timeLib.parseInterval(getHeaders('x-nipw-sliding-timeout')[0] || '') || 3e5;
     res.local.originalURI = getHeaders('x-original-uri')[0] || '';
     res.local.forwardedIP = getHeaders('x-forwarded-for')[0] || '';
+    // FIXME: what if fwd ip is empty, or invalid? we should stop; also move this check higher
     // extract query string values in format ?key:totp
     const url = F.parsedURL(res.local.originalURI, 'http://ignore.this');
     const params = (url.search || '').match(/^\?([^:]*)(?::([^:]+))?/) || [];
