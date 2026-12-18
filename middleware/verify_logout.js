@@ -14,7 +14,7 @@ export default (_, res) => {
         else {
             res.local.logger.queue('IP not found.');
         }
-        res.statusCode = 403;
+        res.local.logger.setStatusCode(res.statusCode = 403);
         res.local.logger.debug('Rejected.');
         // do not set bad outcome here, it's a legit reject after a logout
         return res.end();

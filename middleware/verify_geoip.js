@@ -21,7 +21,7 @@ export default F => (_, res) => {
                 res.local.logger.queue(`IP matched allowed country ${countryCode}.`);
                 return;
             }
-            res.statusCode = 403;
+            res.local.logger.setStatusCode(res.statusCode = 403);
             res.local.logger.queue('Did not match any allowed countries.');
             res.local.logger.setBadReject();
             res.local.logger.warn('Rejected.');
@@ -35,7 +35,7 @@ export default F => (_, res) => {
                 return;
             }
             if (deny.indexOf(countryCode) != -1) {
-                res.statusCode = 403;
+                res.local.logger.setStatusCode(res.statusCode = 403);
                 res.local.logger.queue(`IP matched denied country ${countryCode}.`);
                 res.local.logger.setBadReject();
                 res.local.logger.warn(`Rejected.`);
