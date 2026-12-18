@@ -924,3 +924,7 @@ await testcase("if both key and TOTP are required, only giving TOTP is not enoug
         },
     ],
 }]);
+
+//FIXME: key scrubbing
+//FIXME: totp code scrubbing
+//FIXME: bad reject
