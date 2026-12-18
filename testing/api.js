@@ -23,13 +23,15 @@ const prepareTestApp = (logLevel) => supertest(
 
 class LogTestError extends Error { }
 
-class CaptureConsole {
+class ConsoleCapture {
     entries = [];
     log(...args) {
         try {
             const json = JSON.parse(args[0]);
             this.entries.push(json);
-        } catch (e) {}
+        } catch (e) {
+            console.log(args);
+        }
     }
     getEntries() {
         return this.entries;
@@ -42,14 +44,14 @@ class CaptureConsole {
 async function testcase(description, tests, logLevel) {
     const R = prepareTestApp(logLevel);
     for (let i = 0; i < tests.length; i++) {
-        const isLast = !(i < tests.length - 1);
         try {
+            const isLast = !(i < tests.length - 1);
             const T = tests[i];
             let extra = '';
             if ('function' === typeof (T)) {
                 await T(R);
             } else {
-                const CC = new CaptureConsole();
+                const CC = new ConsoleCapture();
                 if (T.logTester) {
                     sinon.replace(FACTORIES, 'console', CC);
                 }
@@ -62,14 +64,12 @@ async function testcase(description, tests, logLevel) {
                     extra = extra + 'L';
                     T.logTester(CC.getEntries());
                 }
-                sinon.restore();
             }
             if (isLast) {
                 console.log(`${description} [${PASS_COLOR}#${i + 1}/${tests.length}${extra ? '+' + extra : ''}]`);
             }
         } catch (err) {
             console.log(`${description} [${FAIL_COLOR}@${i + 1}/${tests.length}${err instanceof LogTestError ? '@log': ''}]: ${err.message}`)
-            sinon.restore();
             break;
         }
         sinon.restore();
@@ -989,3 +989,5 @@ await testcase("if both key and TOTP are required, only giving TOTP is not enoug
 }]);
 
 //FIXME: test successful actions
+//TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE_IP`, `ADMIN_DELETE_WHITELIST
+//FIXME: bad reject for logout when no ip found

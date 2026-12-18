@@ -12,12 +12,12 @@ export default (_, res) => {
             res.local.logger.queue('IP deleted.');
         }
         else {
+            res.local.logger.setBadReject();
             res.local.logger.queue('IP not found.');
         }
         res.statusCode = 403;
         res.local.logger.setStatusCode(res.statusCode);
         res.local.logger.addMeta('action', 'VERIFY_LOGOUT');
-        // do not set bad outcome here, it's a legit reject after a logout
         res.local.logger.debug('Rejected.');
         return res.end();
     }
