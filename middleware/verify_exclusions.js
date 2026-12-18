@@ -3,7 +3,6 @@ export default F => (_, res) => {
         res.statusCode = 403;
         res.local.logger.setStatusCode(res.statusCode);
         res.local.logger.queue('Legacy netmask detected.');
-        res.local.logger.setBadReject();
         res.local.logger.debug('Rejected.');
         return res.end();
     }
