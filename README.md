@@ -44,7 +44,8 @@ The app, the tests and the documentation are entirely hand-written (no AI-writte
     - [7.2.3. Timeout headers](#723-timeout-headers)
     - [7.2.4. Condition headers](#724-condition-headers)
   - [7.3. Validation logic](#73-validation-logic)
-- [8. Credits](#8-credits)
+- [8. Log format](#8-log-format)
+- [9. Credits](#9-credits)
 
 <!-- /TOC -->
 
@@ -523,6 +524,52 @@ The logic works in the following order:
 
 > 🚨 Whitelists with the same name (or the default whitelist if you don't specify one) are **shared** across multiple proxy hosts or even across different reverse proxies, if they use the same NIW instance! It's thus best to use a different whitelist name for each proxy host to avoid unintended behavior.
 
-## 8. Credits
+## 8. Log format
+
+The app outputs everything to standard output. Normal app messages are structured as JSON lines, but unexpected thrown errors will output in non-JSON format, so please check whether a line is well-formed before assuming it's JSON.
+
+Here's a typical normal log entry:
+
+```
+{
+  "ts": "2026-12-18 13:00:44.012",
+  "level": "notice",
+  "meta": {
+    "remote_ip": "172.23.1.4",
+    "forwarded_ip": "9.9.9.9",
+    "forwarded_ip_country": "US",
+    "orig_uri": "/?[REDACTED]",
+    "host": "",
+    "whitelist":"jellyfin",
+    "external_reject": true,
+    "status_code": 403
+  },
+  "msg": [
+    "Forwarded IP is private, skips country check.",
+    "IP not found in whitelist.",
+    "Matched key #1.",
+    "No TOTP defined.",
+    "IP added.",
+    "Allowed."
+  ]
+}
+```
+
+And here's what they mean:
+
+* `ts`: A timestamp in `YYYY-mm-dd HH:MM:SS.mmm` format. Please note that timestamps use the timezone of the host machine or container. MUST always be present and filled out.
+* `level`: The log level that this message was presented as. It is always one of the approved levels available for the environment variable `LOG_LEVEL` (see the section on env vars).
+* `meta`:
+  * `remote_ip`: The IP address of the remote entity connecting directly to the NIW app. In most cases (unless you're connecting directly to the NIW for testing) this is most likely the address of the reverse proxy. MUST always be present and contain an IP.
+  * `forwarded_ip`: This is taken from the `X-Forwarded-For` header **as set explicitly by the reverse proxy**. It may or may not be the actual address of the remote visitor, depending on how it came in. If the reverse proxy is directly exposed, or behind port-forwarding with NAT, it might reflect the actual public IP of the visitor. If the reverse proxy is behind some kind of tunnel it may only hold the private address of the local end of the tunnel. Please resist the urge to bypass the proxy setting of this header and never trust the one sent by the visitor! MUST always be present and contain an IP.
+  * `forwarded_ip_country`: If the forwarded IP is not private and the GeoIP database manages to resolve it to a geographical location, this will contain the two-letter ISO code for that country. It MAY NOT always be present.
+  * `orig_uri`: Similar to the above, based on the `X-Original-URI` header. Additionally, if any keys or TOTP codes are spotted in the URI they are replaced by `[REDACTED]`. SHOULD always contain at least `/`.
+  * `host`: Similar to the above, based on the `X-Forwarded-Host` header. Mainly useful for identifying the proxy host that the request came through. SHOULD always contain a value.
+  * `whitelist`: Indicates the name of the whitelist specified in the verify endpoint (e.g. `/verify?jellyfin`). MUST always be present but it MAY be the empty string if no whitelist was specified.
+  * `bad_reject`: MAY be present. If supplied, it MUST have value `true` (boolean). If it's present it means that this was an external request that failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or ban. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use the status code for that), or for `/verify?LOGOUT` (where the reject is a legit outcome that was explicitly requested).
+  * `status_code`: A numeric HTTP status code, SHOULD be present.
+* `msg`: An array of humanly-readable messages associated with this request, in the order they were produced. You SHOULD NOT rely on any particular message to be present in this array, their presence and contents is not guaranteed to remain stable. Please always use the other entries in the JSON if you need a stable, reliable API.
+
+## 9. Credits
 
 This project uses [IP Geolocation by DB-IP](https://db-ip.com). Please note that the `dbip-country-lite.mmdb` file is licensed under [Creative Commons Attribution 4.0 International](http://creativecommons.org/licenses/by/4.0/).
