@@ -281,7 +281,10 @@ location = /__auth {
   proxy_set_header Content-Length "";
   proxy_set_header X-Original-URI $request_uri;
   proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header X-Forwarded-Host $host;
+
   proxy_pass http://niw:3000/verify;
+
   proxy_set_header x-nipw-key "AVeryLongStringToBeUsedAsSecretKey";
 }
 ```
@@ -307,6 +310,7 @@ location = /__auth {
   proxy_set_header Content-Length "";
   proxy_set_header X-Original-URI $request_uri;
   proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header X-Forwarded-Host $host;
 
   # Note the "jellyfin" parameter, it makes NIW use a separate
   # IP whitelist called "jellyfin" instead of the default whitelist
@@ -346,6 +350,7 @@ forward_auth http://niw:3000 {
   header_up Content-Length ""
   header_up X-Forwarded-For {http.request.remote.host}
   header_up X-Original-URI {http.request.uri}
+  header_up X-Forwarded-Host {hostport}
 
   header_up +x-nipw-key AVeryLongStringToBeUsedAsSecretKey
 }
@@ -370,9 +375,10 @@ forward_auth http://niw:3000 {
   # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
   header_up -*
 
-  header_up X-Forwarded-For {http.request.remote.host}
   header_up Content-Length ""
+  header_up X-Forwarded-For {http.request.remote.host}
   header_up X-Original-URI {http.request.uri}
+  header_up X-Forwarded-Host {hostport}
 
   header_up x-nipw-key-isolation "disabled"
   header_up x-nipw-fixed-timeout "3h"
@@ -557,17 +563,18 @@ Here's a typical normal log entry:
 
 And here's what they mean:
 
-* `ts`: A timestamp in `YYYY-mm-dd HH:MM:SS.mmm` format. Please note that timestamps use the timezone of the host machine or container. MUST always be present and filled out.
+* `ts`: A timestamp in `YYYY-mm-dd HH:MM:SS.mmm` format. Please note that timestamps use the timezone of the host machine or container.
 * `level`: The log level that this message was presented as. It is always one of the approved levels available for the environment variable `LOG_LEVEL` (see the section on env vars).
 * `meta`:
-  * `remote_ip`: The IP address of the remote entity connecting directly to the NIW app. In most cases (unless you're connecting directly to the NIW for testing) this is most likely the address of the reverse proxy. MUST always be present and contain an IP.
-  * `forwarded_ip`: This is taken from the `X-Forwarded-For` header **as set explicitly by the reverse proxy**. It may or may not be the actual address of the remote visitor, depending on how it came in. If the reverse proxy is directly exposed, or behind port-forwarding with NAT, it might reflect the actual public IP of the visitor. If the reverse proxy is behind some kind of tunnel it may only hold the private address of the local end of the tunnel. Please resist the urge to bypass the proxy setting of this header and never trust the one sent by the visitor! MUST always be present and contain an IP.
-  * `forwarded_ip_country`: If the forwarded IP is not private and the GeoIP database manages to resolve it to a geographical location, this will contain the two-letter ISO code for that country. It MAY NOT always be present.
-  * `orig_uri`: Similar to the above, based on the `X-Original-URI` header. Additionally, if any keys or TOTP codes are spotted in the URI they are replaced by `[REDACTED]`. SHOULD always contain at least `/`.
-  * `host`: Similar to the above, based on the `X-Forwarded-Host` header. Mainly useful for identifying the proxy host that the request came through. SHOULD always contain a value.
+  * `remote_ip`: The IP address of the remote entity connecting directly to the NIW app. In most cases (unless you're connecting directly to the NIW for testing) this will probably be the address of the reverse proxy.
+  * `forwarded_ip`: This is taken from the `X-Forwarded-For` header **as set by the reverse proxy** (it's out of NIW's hands). It may or may not be the actual address of the remote visitor, depending on how it came in. If the reverse proxy is directly exposed, or behind port-forwarding with NAT, it might reflect the actual public IP of the visitor. If the reverse proxy is behind some kind of tunnel it may only hold the private address of the local end of the tunnel. Please keep this in mind if you're trying to set up automatic rate limiting or blocking.
+  * `forwarded_ip_country`: If the forwarded IP is not private and the GeoIP database manages to resolve it to a geographical location, this will contain the two-letter ISO code for that country.
+  * `orig_uri`: Similar to the above, based on the `X-Original-URI` header. Additionally, if any keys or TOTP codes are spotted in the URI they are replaced by `[REDACTED]`. Should normally always contain at least `/`.
+  * `host`: Similar to the above, based on the `X-Forwarded-Host` header. Mainly useful for identifying the proxy host that the request came through.
   * `whitelist`: Indicates the name of the whitelist specified in the verify endpoint (e.g. `/verify?jellyfin`). MUST always be present but it MAY be the empty string if no whitelist was specified.
-  * `bad_reject`: MAY be present. If supplied, it MUST have value `true` (boolean). If it's present it means that this was an external request that failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or ban. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use the status code for that), or for `/verify?LOGOUT` (where the reject is a legit outcome that was explicitly requested).
+  * `bad_reject`: MAY be present. If supplied, it MUST have value `true` (boolean). If it's present it means that this was an external request that failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or ban. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use the status code for that), or for FIXME: THIS CAN BE ABUSED `/verify?LOGOUT` (where the reject is a legit outcome that was explicitly requested).
   * `status_code`: A numeric HTTP status code, SHOULD be present.
+  * `action`: A string keyword that is only set when the visitor succeeds in doing something. Possible values: `TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE`.
 * `msg`: An array of humanly-readable messages associated with this request, in the order they were produced. You SHOULD NOT rely on any particular message to be present in this array, their presence and contents is not guaranteed to remain stable. Please always use the other entries in the JSON if you need a stable, reliable API.
 
 ## 9. Credits
