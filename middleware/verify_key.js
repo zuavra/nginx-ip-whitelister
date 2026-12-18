@@ -12,7 +12,6 @@ export default (_, res) => {
                         res.statusCode = 403;
                         res.local.logger.setStatusCode(res.statusCode);
                         res.local.logger.queue(`Key is being used by IP ${fwdIP}.`);
-                        res.local.logger.setBadReject();
                         res.local.logger.notice(`Rejected.`);
                         return res.end();
                     }

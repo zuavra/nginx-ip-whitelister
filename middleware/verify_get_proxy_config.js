@@ -18,9 +18,11 @@ export default F => (req, res) => {
     const url = F.parsedURL(res.local.originalURI, 'http://ignore.this');
     const params = (url.search || '').match(/^\?([^:]*)(?::([^:]+))?/) || [];
     res.local.visitorKey = params[1] || '';
-    res.local.visitorTOTP = params[2] || '';
-    // apply relevant values to logger
+    res.local.logger.addScrubString(res.local.visitorKey != 'LOGOUT' ? res.local.visitorKey : '');
     res.local.accessKeys.map(res.local.logger.addScrubString);
+    res.local.visitorTOTP = params[2] || '';
+    res.local.logger.addScrubString(res.local.visitorTOTP);
+    // apply relevant values to logger
     res.local.logger.addMeta('forwarded_ip', res.local.forwardedIP);
     res.local.logger.addMeta('orig_uri', res.local.originalURI, true);
     res.local.logger.addMeta('host', getHeaders('x-forwarded-host')[0] || '');

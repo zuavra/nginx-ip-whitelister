@@ -1,6 +1,4 @@
 export default (F, antiCsrfToken) => (_, res) => {
-    res.local.logger.addMeta('action', 'ADMIN_DELETE');
-
     const token = res.local.URL.searchParams.get('token') || '';
     if (antiCsrfToken !== token) {
         res.statusCode = 403;
@@ -27,6 +25,7 @@ export default (F, antiCsrfToken) => (_, res) => {
     if (ip !== 'all') {
         if (whitelist.has(ip)) {
             whitelist.delete(ip);
+            res.local.logger.addMeta('action', 'ADMIN_DELETE_IP');
             res.local.logger.info(`Deleted IP ${ip} from ${name ? `whitelist "${name}"` : `default whitelist`}.`);
         }
         else {
@@ -38,6 +37,7 @@ export default (F, antiCsrfToken) => (_, res) => {
     }
     else {
         res.local.whitelistStore.set(name, F.whitelist());
+        res.local.logger.addMeta('action', 'ADMIN_DELETE_WHITELIST');
         res.local.logger.info(`${name ? `Whitelist "${name}"` : `Default whitelist`} was reset.`);
     }
 

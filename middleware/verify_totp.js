@@ -8,7 +8,6 @@ export default F => (_, res) => {
         for (let i = 0; i < secrets.length; i++) {
             const totp = F.calculateTOTP(secrets[i]);
             if (totp === res.local.visitorTOTP) {
-                // FIXME: scrub totp code
                 res.local.logger.elevate('notice');
                 res.local.logger.queue(`TOTP matched secret #${i}.`);
                 return;

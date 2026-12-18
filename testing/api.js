@@ -157,13 +157,18 @@ await testcase("request with good key gets allowed",
 ]);
 
 await testcase("request with bad key gets denied",
-[
-    R => R
+[{
+    request: R => R
         .get('/verify')
         .set('x-original-uri', `/?${BAD_KEY}`)
         .set('x-nipw-key', KEY_LIST_ONE)
-        .expect(403)
-]);
+        .expect(403),
+    logTester: (messages) => {
+        if (messages[0].meta.bad_reject !== true) {
+            throw new LogTestError("expected message not seen");
+        }
+    }
+}], 'debug');
 
 await testcase('same IP after good key gets allowed (whitelisted)',
 [
@@ -213,20 +218,27 @@ await testcase("IP exclusion lets you in with a good key",
 ]);
 
 await testcase("IP exclusion does not whitelist the IP",
-[
-    R => R
+[{
+    request: R => R
         .get('/verify')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${BAD_KEY}`)
         .set('x-forwarded-for', IPV4_ONE)
         .set('x-nipw-ip-exclude', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
-]);
+    logTester: (messages) => {
+        if (messages[0].meta.bad_reject !== true) {
+            throw new LogTestError("expected message not seen");
+        }
+    }
+}], 'debug');
 
 await testcase("key isolation is on by default",
 [
@@ -242,7 +254,6 @@ await testcase("key isolation is on by default",
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_TWO)
         .expect(403),
-    
 ]);
 
 await testcase("key isolation disabled allows key reuse",
@@ -264,26 +275,35 @@ await testcase("key isolation disabled allows key reuse",
 ]);
 
 await testcase("IP whitelisted in one list doesn't allow access to another list",
-[
-    R => R
+[{
+    request: R => R
         .get('/verify?OneList')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify?OneList')
-        .set('x-forwarded-for', IPV4_ONE)
-        .set('x-original-uri', '/')
-        .set('x-nipw-key', KEY_LIST_ONE)
-        .expect(200),
-    R => R
+            .set('x-forwarded-for', IPV4_ONE)
+            .set('x-original-uri', '/')
+            .set('x-nipw-key', KEY_LIST_ONE)
+            .expect(200),
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify?AnotherList')
         .set('x-forwarded-for', IPV4_ONE)
         .set('x-original-uri', '/')
         .set('x-nipw-key', KEY_LIST_ONE)
         .expect(403),
-]);
+    logTester: (messages) => {
+        if (messages[0].meta.bad_reject !== true) {
+            throw new LogTestError("expected message not seen");
+        }
+    }
+}], 'debug');
 
 await testcase("once whitelisted, IP passes even with bad key",
 [
@@ -303,30 +323,43 @@ await testcase("once whitelisted, IP passes even with bad key",
 ]);
 
 await testcase("logout denies and removes previously allowed IP",
-[
-    R => R
+[{
+    request: R => R
         .get('/verify')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', '/?LOGOUT')
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
-    R => R
+    logTester: (messages) => {
+        if (messages[0].meta.bad_reject === true
+            || messages[0].meta.action !== 'VERIFY_LOGOUT'
+        ) {
+            throw new LogTestError("expected message not seen");
+        }
+    }
+}, {
+    request: R => R
         .get('/verify')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
-]);
+    logTester: (_) => { }
+}], 'debug');
 
 await testcase("admin delete without token is forbidden",
 [
@@ -368,50 +401,72 @@ await testcase("admin delete without ip makes no sense",
 ]);
 
 await testcase("admin IP delete removes previously allowed IP",
-[
-    R => R
+[{
+    request: R => R
         .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=${IPV4_ONE}&whitelist=GOODLIST`)
         .expect(303),
-    R => R
+    logTester: (messages) => {
+        if (messages[0].meta.action !== 'ADMIN_DELETE_IP') {
+            throw new LogTestError("expected message not seen");
+        }
+    }
+}, {
+    request: R => R
         .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
-]);
+    logTester: (_) => { }
+}], 'debug');
 
 await testcase("admin list cleanup removes previously allowed IP",
-[
-    R => R
+[{
+    request: R => R
         .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-original-uri', `/?${KEY_LIST_ONE[0]}`)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(200),
-    R => R
+    logTester: (_) => { }
+}, {
+    request: R => R
         .get(`/admin/delete?token=${ADMIN_TOKEN}&ip=all&whitelist=GOODLIST`)
         .expect(303),
-    R => R
+    logTester: (messages) => {
+        if (messages[0].meta.action !== 'ADMIN_DELETE_WHITELIST') {
+            throw new LogTestError("expected message not seen");
+        }
+    }
+}, {
+    request: R => R
         .get('/verify?GOODLIST')
         .set('x-nipw-key', KEY_LIST_ONE)
         .set('x-forwarded-for', IPV4_ONE)
         .expect(403),
-]);
+    logTester: (_) => { }
+}], 'debug');
 
 await testcase("private IP passes both allow and deny geoip",
 [{
@@ -456,7 +511,9 @@ await testcase("non-private IP fails allow geoip if unresolved country",
         }
     ],
     logTester: messages => {
-        if (!messages[0].msg.includes('Did not match any allowed countries.')) {
+        if (!messages[0].msg.includes('Did not match any allowed countries.')
+            || messages[0].meta.bad_reject !== true
+        ) {
             throw new LogTestError("expected message not seen");
         }
     },
@@ -568,6 +625,7 @@ await testcase("non-private IP fails deny geoip if country is denied",
     logTester: messages => {
         if (!messages[0].msg.includes('IP matched denied country FR.')
             || messages[0].meta.forwarded_ip_country != 'FR'
+            || messages[0].meta.bad_reject !== true
         ) {
             throw new LogTestError("expected message not seen");
         }
@@ -826,7 +884,9 @@ await testcase("request with good TOTP gets allowed and whitelisted",
         },
     ],
     logTester: messages => {
-        if (!messages[0].msg.includes('TOTP matched secret #0.')) {
+        if (!messages[0].msg.includes('TOTP matched secret #0.')
+            || messages[0].meta.orig_uri !== '/?:[REDACTED]'
+        ) {
             throw new LogTestError("expected message not seen");
         }
     },
@@ -856,7 +916,9 @@ await testcase("request with bad TOTP gets denied",
         },
     ],
     logTester: messages => {
-        if (!messages[0].msg.includes('No TOTP secrets matched.')) {
+        if (!messages[0].msg.includes('No TOTP secrets matched.')
+            || messages[0].meta.bad_reject !== true
+        ) {
             throw new LogTestError("expected message not seen");
         }
     },
@@ -881,6 +943,7 @@ await testcase("request that matches both key and TOTP gets whitelisted",
     logTester: messages => {
         if (!messages[0].msg.includes('TOTP matched secret #0.')
             || !messages[0].msg.includes('Matched key #0.')
+            || messages[0].meta.orig_uri !== '/?[REDACTED]:[REDACTED]'
         ) {
             throw new LogTestError("expected message not seen");
         }
@@ -925,6 +988,4 @@ await testcase("if both key and TOTP are required, only giving TOTP is not enoug
     ],
 }]);
 
-//FIXME: key scrubbing
-//FIXME: totp code scrubbing
-//FIXME: bad reject
+//FIXME: test successful actions

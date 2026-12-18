@@ -574,7 +574,7 @@ And here's what they mean:
   * `whitelist`: Indicates the name of the whitelist specified in the verify endpoint (e.g. `/verify?jellyfin`). MUST always be present but it MAY be the empty string if no whitelist was specified.
   * `bad_reject`: MAY be present. If supplied, it MUST have value `true` (boolean). If it's present it means that this was an external request that failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or ban. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use the status code for that), or for FIXME: THIS CAN BE ABUSED `/verify?LOGOUT` (where the reject is a legit outcome that was explicitly requested).
   * `status_code`: A numeric HTTP status code, SHOULD be present.
-  * `action`: A string keyword that is only set when the visitor succeeds in doing something. Possible values: `TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE`.
+  * `action`: A string keyword that is only set when the visitor succeeds in doing something. Possible values: `TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE_IP`, `ADMIN_DELETE_WHITELIST`.
 * `msg`: An array of humanly-readable messages associated with this request, in the order they were produced. You SHOULD NOT rely on any particular message to be present in this array, their presence and contents is not guaranteed to remain stable. Please always use the other entries in the JSON if you need a stable, reliable API.
 
 ## 9. Credits
