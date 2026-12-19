@@ -731,7 +731,7 @@ await testcase("whitelist entry expires after fixed timeout",
             target: FACTORIES,
             prop: 'date',
             mock: sinon.fake.returns({
-                getTime: sinon.fake.returns(61*1e3),
+                getTime: sinon.fake.returns(61*1e3), // 1 second past fixed timeout
                 getTimezoneOffset: () => 0,
                 toISOString: () => "",
             }),
@@ -758,6 +758,7 @@ await testcase("whitelist entry expires after sliding timeout",
             target: FACTORIES,
             prop: 'date',
             mock: sinon.fake.returns({
+                // set reference start time at 0
                 getTime: sinon.fake.returns(0),
                 getTimezoneOffset: () => 0,
                 toISOString: () => "",
@@ -779,7 +780,8 @@ await testcase("whitelist entry expires after sliding timeout",
             target: FACTORIES,
             prop: 'date',
             mock: sinon.fake.returns({
-                getTime: sinon.fake.returns(1e3 * 30), // first test at 30s < 1m, slide passes and gets updated at 30s
+                // rel time = 30s < 1m, sliding timeout passes, last updated is now 30
+                getTime: sinon.fake.returns(1e3 * 30),
                 getTimezoneOffset: () => 0,
                 toISOString: () => "",
             }),
@@ -802,7 +804,8 @@ await testcase("whitelist entry expires after sliding timeout",
             target: FACTORIES,
             prop: 'date',
             mock: sinon.fake.returns({
-                getTime: sinon.fake.returns(1e3 * (30 + 59)), // passes, last update now at 89
+                // rel time = 59s < 1m, sliding timeout passes again, last update is now 89
+                getTime: sinon.fake.returns(1e3 * (30 + 59)),
                 getTimezoneOffset: () => 0,
                 toISOString: () => "",
             }),
@@ -825,7 +828,8 @@ await testcase("whitelist entry expires after sliding timeout",
             target: FACTORIES,
             prop: 'date',
             mock: sinon.fake.returns({
-                getTime: sinon.fake.returns(1e3 * (30 + 59 + 61)), // fails because more than 1m passed
+                // rel time = 61s > 1m, sliding timeout fails
+                getTime: sinon.fake.returns(1e3 * (30 + 59 + 61)),
                 getTimezoneOffset: () => 0,
                 toISOString: () => "",
             }),
@@ -919,7 +923,7 @@ await testcase("request that matches both key and TOTP gets whitelisted",
     logTester: [],
 }], 'debug');
 
-await testcase("if both key and TOTP are required, only giving key is not enough",
+await testcase("if both key and TOTP required only key is not enough",
 [
     R => R
         .get('/verify')
@@ -930,7 +934,7 @@ await testcase("if both key and TOTP are required, only giving key is not enough
         .expect(403),
 ]);
 
-await testcase("if both key and TOTP are required, only giving TOTP is not enough",
+await testcase("if both key and TOTP required only TOTP is not enough",
 [{
     request: R => R
         .get('/verify')
@@ -949,4 +953,11 @@ await testcase("if both key and TOTP are required, only giving TOTP is not enoug
 }]);
 
 //FIXME: test successful actions
-//TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE_IP`, `ADMIN_DELETE_WHITELIST
+// TEST_APPROVE
+// VERIFY_ALLOWED
+// VERIFY_EXCLUDED
+// VERIFY_WHITELISTED
+// VERIFY_LOGOUT
+// ADMIN_STATUS
+// ADMIN_DELETE_IP
+// ADMIN_DELETE_WHITELIST

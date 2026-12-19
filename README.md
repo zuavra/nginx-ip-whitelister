@@ -542,16 +542,14 @@ Here's a typical normal log entry:
   "level": "notice",
   "meta": {
     "remote_ip": "172.23.1.4",
-    "forwarded_ip": "9.9.9.9",
-    "forwarded_ip_country": "US",
+    "forwarded_ip": "1.2.3.4",
+    "forwarded_ip_country": "AU",
     "orig_uri": "/?[REDACTED]",
-    "host": "",
+    "host": "jellyfin.example.com",
     "whitelist":"jellyfin",
-    "external_reject": true,
-    "status_code": 403
+    "status_code": 200
   },
   "msg": [
-    "Forwarded IP is private, skips country check.",
     "IP not found in whitelist.",
     "Matched key #1.",
     "No TOTP defined.",
@@ -565,7 +563,7 @@ And here's what they mean:
 
 * `ts`: A timestamp in `YYYY-mm-dd HH:MM:SS.mmm` format. Please note that timestamps use the timezone of the host machine or container.
 * `level`: The log level that this message was presented as. It is always one of the approved levels available for the environment variable `LOG_LEVEL` (see the section on env vars).
-* `meta`:
+* `meta`: (not all sub-fields are present at all times)
   * `remote_ip`: The IP address of the previous network hop in front of the NIW app. This is probably NOT the visitor's address. In most cases (unless you're connecting directly to the NIW for testing) it will be the address of the reverse proxy.
   * `forwarded_ip`: This is taken from the `X-Forwarded-For` header **as set by the reverse proxy** (it's out of NIW's hands). It may or may not be the actual address of the visitor, depending on how it came in. If the reverse proxy is behind some kind of tunnel it may only hold the private address of the local end of the tunnel. Please keep this in mind if you're trying to set up automatic rate limiting or blocking.
   * `forwarded_ip_country`: If the forwarded IP is not private and the GeoIP database manages to resolve it to a country, this will contain the two-letter ISO code for that country.
@@ -575,7 +573,7 @@ And here's what they mean:
   * `bad_reject`: If present it always has value `true` (boolean). It means that this was an external request that failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or blocking. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use external authentication for those), or for successful `/verify?LOGOUT` (unless the IP is not found in whitelist).
   * `status_code`: The numeric HTTP status code. Mostly 2xx and 4xx codes, 3xx and 5xx are not always set due to their nature (redirects and crashes).
   * `action`: A string keyword that is only set when the visitor succeeds in doing something. Possible values: `TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE_IP`, `ADMIN_DELETE_WHITELIST`.
-* `msg`: An array of humanly-readable messages associated with this request, in the order they were produced. You SHOULD NOT rely on any particular message to be present in this array, their presence and contents is not guaranteed to remain stable. Please always use the other entries in the JSON if you need a stable, reliable API.
+* `msg`: An array of humanly-readable messages associated with the request, in the order they were produced. You SHOULD NOT rely on any particular message to be present in this array, their presence, order, contents etc. is not guaranteed. Please always use the other entries in the JSON if you need a stable, reliable API.
 
 ## 9. Credits
 
