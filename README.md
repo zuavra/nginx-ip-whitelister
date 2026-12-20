@@ -276,17 +276,20 @@ location = /__auth {
   # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
   proxy_pass_request_headers off;
 
+  # make sure the body is never consumed
   proxy_pass_request_body off;
   proxy_set_header Content-Length "";
+
+  # the following three headers are critical for NIW to work
   proxy_set_header X-Original-URI $request_uri;
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Forwarded-Host $host;
 
   # Note the "jellyfin" parameter, it makes NIW use a separate
-  # IP whitelist called "jellyfin" instead of the default whitelist
+  # IP whitelist called "jellyfin" for this proxy host
   proxy_pass http://niw:3000/verify?jellyfin; 
 
-  # specific access settings; see the next section for all possible headers
+  # other (optional) NIW access settings
   proxy_set_header x-nipw-key-isolation "disabled";
   proxy_set_header x-nipw-fixed-timeout "3h";
   proxy_set_header x-nipw-sliding-timeout "30m";
@@ -301,7 +304,7 @@ location = /__auth {
 
 > 🚨 It is very important to always add `proxy_pass_request_headers off;` in order to avoid header injection. Wihout it, visitor-supplied headers can be passed-through by Nginx in some cases, with unintended results, including injection of keys.
 
-> ⚠️ If you're using PROXY protocol to unpack the remote IP, that IP MAY be made available under a different variable, such as `$proxy_protocol_addr`. Please consult the documentation for your flavor of Nginx to understand the difference between `$proxy_protocol_addr` vs `$remote_addr`. NIW always expects a single IP address, and it always expects it in `X-Forwarded-For`.
+> ⚠️ If you're using PROXY protocol, load balancers, chaining proxies etc. then the visitor's IP might end up being provided in a different variable, not necessarily `$remote_addr`. It's beyond the scope of this documentation to cover all such cases.
 
 ### 6.2. Caddy
 
@@ -314,19 +317,22 @@ This is an example that shows you how to use some access headers to set up custo
 ```
 forward_auth http://niw:3000 {
   # note the extra "?jellyfin" that makes NIW use a separate
-  # whitelist called "jellyfin" instead of the default one
+  # whitelist called "jellyfin" for this proxy host
   uri /verify?jellyfin
-
-  method GET # so that body is not consumed
 
   # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
   header_up -*
 
+  # make sure the body is never consumed
+  method GET
   header_up Content-Length ""
+
+  # the following three headers are critical for NIW to work
   header_up X-Forwarded-For {http.request.remote.host}
   header_up X-Original-URI {http.request.uri}
   header_up X-Forwarded-Host {hostport}
 
+  # other (optional) NIW access settings
   header_up x-nipw-key-isolation "disabled"
   header_up x-nipw-fixed-timeout "3h"
   header_up x-nipw-sliding-timeout "3h"
@@ -340,7 +346,7 @@ forward_auth http://niw:3000 {
 
 > 🚨 It is very important to always add the `header_up -*` line in order to prevent header injection. Without it, visitor-supplied headers can be passed-through by Caddy in some cases, with unintended results, including injection of keys.
 
-> ⚠️ If you're using PROXY protocol to unpack the remote IP, that IP MAY be made available under a different variable, such as `{client_ip}`. Please consult the documentation for Caddy and the plugin doing the unpacking to understand the difference between `{client_ip}` vs `{http.request.remote.host}`. NIW always expects a single IP address, and it always expects it in `X-Forwarded-For`.
+> ⚠️ If you're using PROXY protocol, load balancers, chaining proxies etc. then the visitor's "real" IP might end up being provided in a different variable, not necessarily `{http.request.remote.host}`. It's beyond the scope of this documentation to cover all such cases.
 
 ## 7. Validator documentation
 
@@ -490,9 +496,10 @@ Here's a typical normal log entry:
   "level": "notice",
   "meta": {
     "remote_ip": "172.23.1.4",
+    "niw_path": "/verify",
     "forwarded_ip": "1.2.3.4",
     "forwarded_ip_country": "AU",
-    "orig_uri": "/?[REDACTED]",
+    "orig_path": "/users/public",
     "host": "jellyfin.example.com",
     "whitelist":"jellyfin",
     "action": "VERIFY_MATCH",
@@ -513,10 +520,11 @@ And here's what they mean:
 * `ts`: A timestamp in `YYYY-mm-dd HH:MM:SS.mmm` format. Please note that timestamps use the timezone of the host machine or container.
 * `level`: The log level that this message was presented as. It is always one of the approved levels available for the environment variable `LOG_LEVEL` (see the section on env vars).
 * `meta`: (not all sub-fields are always present)
+  * `niw_path`: The pathname of the NIW route being accessed e.g. `/verify` or `/admin/delete`.
   * `remote_ip`: The IP address of the previous network hop in front of the NIW app. This is probably NOT the visitor's address. In most cases (unless you're connecting directly to the NIW for testing) it will be the address of the reverse proxy.
   * `forwarded_ip`: This is taken from the `X-Forwarded-For` header **as set by the reverse proxy** (it's out of NIW's hands). It may or may not be the actual address of the visitor, depending on how it came in. If the reverse proxy is behind some kind of tunnel it may only hold the private address of the local end of the tunnel. Please keep this in mind if you're trying to set up automatic rate limiting or blocking.
   * `forwarded_ip_country`: If the forwarded IP is not private and the GeoIP database manages to resolve it to a country, this will contain the two-letter ISO code for that country.
-  * `orig_uri`: Taken from the `X-Original-URI` header, as set by the proxy. Typically contains the URL that the visitor is trying to access through the proxy. If any NIW keys or TOTP codes are spotted in the URI they are replaced by `[REDACTED]`. Should normally always contain at least `/`.
+  * `orig_path`: Taken from the `X-Original-URI` header, as set by the proxy. Contains the pathname of the app that the visitor is trying to access through the proxy. Should always contain at least `/`.
   * `host`: Taken from the `X-Forwarded-Host` header, as set by the proxy. Mainly useful for identifying the proxy host that the request came through.
   * `whitelist`: Indicates the name of the whitelist specified in the proxy config with the verify endpoint (e.g. `/verify?jellyfin`). It's always present but it may be an empty string if no whitelist was specified (e.g. `/verify`).
   * `status_code`: The numeric HTTP status code. Mostly 2xx and 4xx codes, 3xx and 5xx are not always set due to their nature (redirects and crashes).
