@@ -27,11 +27,9 @@ The app, the tests and the documentation are entirely hand-written (no AI-writte
     - [5.2.4. Build a Docker image yourself](#524-build-a-docker-image-yourself)
 - [6. How to configure the reverse proxy](#6-how-to-configure-the-reverse-proxy)
   - [6.1. Nginx / Nginx Proxy Manager](#61-nginx--nginx-proxy-manager)
-    - [6.1.1. Basic Nginx config](#611-basic-nginx-config)
-    - [6.1.2. Advanced Nginx config](#612-advanced-nginx-config)
+    - [6.1.1. Example Nginx config](#611-example-nginx-config)
   - [6.2. Caddy](#62-caddy)
-    - [6.2.1. Basic Caddy config](#621-basic-caddy-config)
-    - [6.2.2. Advanced Caddy config](#622-advanced-caddy-config)
+    - [6.2.1. Example Caddy config](#621-example-caddy-config)
 - [7. Validator documentation](#7-validator-documentation)
   - [7.1. Validator URLs](#71-validator-urls)
     - [7.1.1. Validation endpoints](#711-validation-endpoints)
@@ -265,37 +263,9 @@ The `auth_request` directive is pretty flexible and can be used in `http`, `serv
 
 > ℹ️ If you're using Nginx Proxy Manager, edit the proxy host and add the configuration in the "Advanced" tab.
 
-#### 6.1.1. Basic Nginx config
+#### 6.1.1. Example Nginx config
 
-This is a very basic example that only blocks requests without the correct key.
-
-```
-auth_request /__auth;
-location = /__auth {
-  internal;
-
-  # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
-  proxy_pass_request_headers off;
-
-  proxy_pass_request_body off;
-  proxy_set_header Content-Length "";
-  proxy_set_header X-Original-URI $request_uri;
-  proxy_set_header X-Forwarded-For $remote_addr;
-  proxy_set_header X-Forwarded-Host $host;
-
-  proxy_pass http://niw:3000/verify;
-
-  proxy_set_header x-nipw-key "AVeryLongStringToBeUsedAsSecretKey";
-}
-```
-
-> ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
-
-> 🚨 It is very important to always add `proxy_pass_request_headers off;` in order to avoid header injection. Wihout it, visitor-supplied headers can be passed-through by Nginx in some cases, with unintended results, including injection of keys.
-
-#### 6.1.2. Advanced Nginx config
-
-This is a more advanced example that shows you how to use some access headers to set up custom access conditions. These aren't all the possible headers, see the next section for a full list.
+This is an example that shows you how to use some access headers to set up custom access conditions. These aren't all the possible headers, see the next section for a full list.
 
 ```
 auth_request /__auth;
@@ -331,38 +301,15 @@ location = /__auth {
 
 > 🚨 It is very important to always add `proxy_pass_request_headers off;` in order to avoid header injection. Wihout it, visitor-supplied headers can be passed-through by Nginx in some cases, with unintended results, including injection of keys.
 
+> ⚠️ If you're using PROXY protocol to unpack the remote IP, that IP MAY be made available under a different variable, such as `$proxy_protocol_addr`. Please consult the documentation for your flavor of Nginx to understand the difference between `$proxy_protocol_addr` vs `$remote_addr`. NIW always expects a single IP address, and it always expects it in `X-Forwarded-For`.
+
 ### 6.2. Caddy
 
 To use NIW with Caddy you have to use the [`forward_auth`](https://caddyserver.com/docs/caddyfile/directives/forward_auth) directive. Support for this directive is typically included out of the box with most Caddy installs.
 
-#### 6.2.1. Basic Caddy config
+#### 6.2.1. Example Caddy config
 
-This is a very basic example that only blocks requests without the correct key.
-
-```
-forward_auth http://niw:3000 {
-  uri /verify
-  method GET # so that body is not consumed
-
-  # ALWAYS ADD THE FOLLOWING LINE TO AVOID HEADER INJECTION:
-  header_up -*
-
-  header_up Content-Length ""
-  header_up X-Forwarded-For {http.request.remote.host}
-  header_up X-Original-URI {http.request.uri}
-  header_up X-Forwarded-Host {hostport}
-
-  header_up +x-nipw-key AVeryLongStringToBeUsedAsSecretKey
-}
-```
-
-> ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
-
-> 🚨 It is very important to always add the `header_up -*` line in order to prevent header injection. Without it, visitor-supplied headers can be passed-through by Caddy in some cases, with unintended results, including injection of keys.
-
-#### 6.2.2. Advanced Caddy config
-
-This is a more advanced example that shows you how to use some access headers to set up custom access conditions. These aren't all the possible headers, see the next section for a full list.
+This is an example that shows you how to use some access headers to set up custom access conditions. These aren't all the possible headers, see the next section for a full list.
 
 ```
 forward_auth http://niw:3000 {
@@ -392,6 +339,8 @@ forward_auth http://niw:3000 {
 > ℹ️ Please replace `niw:3000` with the appropriate hostname/IP and port.
 
 > 🚨 It is very important to always add the `header_up -*` line in order to prevent header injection. Without it, visitor-supplied headers can be passed-through by Caddy in some cases, with unintended results, including injection of keys.
+
+> ⚠️ If you're using PROXY protocol to unpack the remote IP, that IP MAY be made available under a different variable, such as `{client_ip}`. Please consult the documentation for Caddy and the plugin doing the unpacking to understand the difference between `{client_ip}` vs `{http.request.remote.host}`. NIW always expects a single IP address, and it always expects it in `X-Forwarded-For`.
 
 ## 7. Validator documentation
 
@@ -513,7 +462,6 @@ The logic works in the following order:
   * If the IP cannot be mapped to a country it's treated as "does not match" and rejected.
 * If any GeoIP-deny countries are defined and the IP is not private and matches any of them, request is rejected.
   * If the IP cannot be mapped to a country it will pass this filter without any action being taken, but it will log a notice.
-
 * If any keys or TOTP secrets have been defined:
   * If visitor key is "LOGOUT" their IP is removed from the whitelist, request is rejected.
     * This special keyword works without a TOTP code.
@@ -547,6 +495,7 @@ Here's a typical normal log entry:
     "orig_uri": "/?[REDACTED]",
     "host": "jellyfin.example.com",
     "whitelist":"jellyfin",
+    "action": "VERIFY_MATCH",
     "status_code": 200
   },
   "msg": [
@@ -563,16 +512,25 @@ And here's what they mean:
 
 * `ts`: A timestamp in `YYYY-mm-dd HH:MM:SS.mmm` format. Please note that timestamps use the timezone of the host machine or container.
 * `level`: The log level that this message was presented as. It is always one of the approved levels available for the environment variable `LOG_LEVEL` (see the section on env vars).
-* `meta`: (not all sub-fields are present at all times)
+* `meta`: (not all sub-fields are always present)
   * `remote_ip`: The IP address of the previous network hop in front of the NIW app. This is probably NOT the visitor's address. In most cases (unless you're connecting directly to the NIW for testing) it will be the address of the reverse proxy.
   * `forwarded_ip`: This is taken from the `X-Forwarded-For` header **as set by the reverse proxy** (it's out of NIW's hands). It may or may not be the actual address of the visitor, depending on how it came in. If the reverse proxy is behind some kind of tunnel it may only hold the private address of the local end of the tunnel. Please keep this in mind if you're trying to set up automatic rate limiting or blocking.
   * `forwarded_ip_country`: If the forwarded IP is not private and the GeoIP database manages to resolve it to a country, this will contain the two-letter ISO code for that country.
   * `orig_uri`: Taken from the `X-Original-URI` header, as set by the proxy. Typically contains the URL that the visitor is trying to access through the proxy. If any NIW keys or TOTP codes are spotted in the URI they are replaced by `[REDACTED]`. Should normally always contain at least `/`.
   * `host`: Taken from the `X-Forwarded-Host` header, as set by the proxy. Mainly useful for identifying the proxy host that the request came through.
   * `whitelist`: Indicates the name of the whitelist specified in the proxy config with the verify endpoint (e.g. `/verify?jellyfin`). It's always present but it may be an empty string if no whitelist was specified (e.g. `/verify`).
-  * `bad_reject`: If present it always has value `true` (boolean). It means that this was an external request that failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or blocking. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use external authentication for those), or for successful `/verify?LOGOUT` (unless the IP is not found in whitelist).
   * `status_code`: The numeric HTTP status code. Mostly 2xx and 4xx codes, 3xx and 5xx are not always set due to their nature (redirects and crashes).
-  * `action`: A string keyword that is only set when the visitor succeeds in doing something. Possible values: `TEST_APPROVE`, `VERIFY_ALLOWED`, `VERIFY_EXCLUDED`, `VERIFY_WHITELISTED`, `VERIFY_LOGOUT`, `ADMIN_STATUS`, `ADMIN_DELETE_IP`, `ADMIN_DELETE_WHITELIST`.
+  * `bad_reject`: If present it always has value `true` (boolean). It means that this request failed validation in a way that makes `forwarded_ip` worth considering for rate limitation or blocking. This entry is not set for test endpoints like `/reject`, for `/admin` endpoints (please use external authentication for those), or for successful `/verify?LOGOUT` (unless the IP was not in the whitelist).
+  * `action`: A string keyword that is only set when the visitor succeeds in doing something (never for a bad reject). Possible values:
+    * `TEST_APPROVE`: `/approve` was accessed.
+    * `VERIFY_EXCLUDE`: Passed validation because their IP matched an exclusion range.
+    * `VERIFY_MATCH`: Passed validation and their IP was added to a whitelist because key and/or TOTP matched.
+    * `VERIFY_WHITELIST`: Passed validation because their IP was on a whitelist.
+    * `VERIFY_ALLOW`: Passed validation through a method that doesn't involve IP whitelisting.
+    * `VERIFY_LOGOUT`: Has used logout and their IP was removed from the whitelist.
+    * `ADMIN_STATUS`: Admin status page was accessed.
+    * `ADMIN_DELETE_IP`: Admin has removed one IP from a whitelist.
+    * `ADMIN_DELETE_WHITELIST`: Admin has cleared an entire whitelist.
 * `msg`: An array of humanly-readable messages associated with the request, in the order they were produced. You SHOULD NOT rely on any particular message to be present in this array, their presence, order, contents etc. is not guaranteed. Please always use the other entries in the JSON if you need a stable, reliable API.
 
 ## 9. Credits

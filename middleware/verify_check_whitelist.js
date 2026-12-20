@@ -15,7 +15,7 @@ export default F => (_, res) => {
 
         res.statusCode = 200;
         res.local.logger.setStatusCode(res.statusCode);
-        res.local.logger.addMeta('action', 'VERIFY_WHITELISTED');
+        res.local.logger.addMeta('action', 'VERIFY_WHITELIST');
         res.local.logger.queue('IP found in whitelist.');
         res.local.logger.debug('Allowed.');
         return res.end();

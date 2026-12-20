@@ -15,4 +15,5 @@ export default F => (_, res) => {
     });
     res.local.logger.elevate('notice');
     res.local.logger.queue('IP added.');
+    res.local.logger.addMeta('action', 'VERIFY_MATCH');
 };

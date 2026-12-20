@@ -15,7 +15,7 @@ export default F => (_, res) => {
             if (range.contains(res.local.forwardedIP)) {
                 res.statusCode = 200;
                 res.local.logger.setStatusCode(res.statusCode);
-                res.local.logger.addMeta('action', 'VERIFY_EXCLUDED');
+                res.local.logger.addMeta('action', 'VERIFY_EXCLUDE');
                 res.local.logger.queue(`IP matched exclusion range ${netmask}.`);
                 res.local.logger.debug(`Allowed.`);
                 return res.end();
