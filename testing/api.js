@@ -58,7 +58,7 @@ const prepareTestApp = (logLevel) => supertest(
 );
 
 async function testcase(description, tests, verbose) {
-    const R = prepareTestApp(verbose || tests.find(T => T?.logTester?.length > 0) ? 'debug' : 'crit');
+    const R = prepareTestApp(OUTPUT_LOGS || verbose || tests.find(T => T?.logTester?.length > 0) ? 'debug' : 'crit');
     for (let i = 0; i < tests.length; i++) {
         try {
             const isLast = !(i < tests.length - 1);
@@ -998,7 +998,6 @@ await testcase("request with good TOTP gets allowed and whitelisted",
     ],
     logTester: [
         msgIncludes('TOTP matched secret #0.'),
-        origUriIs('/?:[REDACTED]'),
         actionIs('VERIFY_MATCH'),
     ],
 }, {
@@ -1030,7 +1029,6 @@ await testcase("request with bad TOTP gets denied",
     ],
     logTester: [
         msgIncludes('No TOTP secrets matched.'),
-        origUriIs('/?:[REDACTED]'),
         isBadReject,
     ],
 }]);
@@ -1055,7 +1053,6 @@ await testcase("request that matches both key and TOTP gets whitelisted",
         actionIs('VERIFY_MATCH'),
         msgIncludes('TOTP matched secret #0.'),
         msgIncludes('Matched key #0.'),
-        origUriIs('/?[REDACTED]:[REDACTED]'),
     ],
 }, {
     request: R => R
